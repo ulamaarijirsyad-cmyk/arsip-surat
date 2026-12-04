@@ -4,7 +4,6 @@ import {
   Inbox,
   Send,
   Layers,
-  BookOpen,
   Wifi,
   Printer,
   Download,
@@ -12,6 +11,8 @@ import {
   LogOut,
   X,
   Building2,
+  ShieldAlert,
+  BarChart3,
 } from 'lucide-react';
 import { AuthUser, SuratItem } from '../types';
 import { exportToCSV } from '../mockData';
@@ -20,12 +21,16 @@ import { printBukuAgenda } from '../lib/printDisposisi';
 interface SidebarProps {
   activeTab: 'semua' | 'masuk' | 'keluar';
   setActiveTab: (tab: 'semua' | 'masuk' | 'keluar') => void;
+  activeView: 'surat' | 'audit' | 'dashboard';
+  setActiveView: (view: 'surat' | 'audit' | 'dashboard') => void;
   items: SuratItem[];
   visibleItems: SuratItem[];
   masukCount: number;
+  keluarCount: number;
+  nonTteCount: number;
   user: AuthUser | null;
   onLogout: () => void;
-  onOpenRancanganModal: () => void;
+  onOpenRancanganModal?: () => void;
   onOpenLanModal: () => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
@@ -34,23 +39,22 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
+  activeView,
+  setActiveView,
   items,
   visibleItems,
   masukCount,
+  keluarCount,
+  nonTteCount,
   user,
   onLogout,
-  onOpenRancanganModal,
   onOpenLanModal,
   isOpenMobile,
   onCloseMobile,
 }) => {
-  const countKeluar = items.filter((i) => i.jenis === 'keluar').length;
-  const countNonTTE = items.filter(
-    (i) => i.jenis === 'keluar' && i.tipeTandaTangan === 'Manual / Basah'
-  ).length;
-
   const handleSelectTab = (tab: 'semua' | 'masuk' | 'keluar') => {
     setActiveTab(tab);
+    setActiveView('surat');
     onCloseMobile();
   };
 
@@ -91,7 +95,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               onClick={() => handleSelectTab('semua')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeTab === 'semua'
+                activeView === 'surat' && activeTab === 'semua'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
@@ -101,14 +105,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span>Semua Surat</span>
               </span>
               <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-200 font-mono">
-                {masukCount + countKeluar}
+                {masukCount + keluarCount}
               </span>
             </button>
 
             <button
               onClick={() => handleSelectTab('masuk')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeTab === 'masuk'
+                activeView === 'surat' && activeTab === 'masuk'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
@@ -125,7 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               onClick={() => handleSelectTab('keluar')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeTab === 'keluar'
+                activeView === 'surat' && activeTab === 'keluar'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
@@ -135,19 +139,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span>Surat Keluar</span>
               </span>
               <span className="flex items-center gap-1">
-                {countNonTTE > 0 && (
+                {nonTteCount > 0 && (
                   <span
                     className="text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 font-bold"
                     title="Non-TTE / Manual"
                   >
-                    {countNonTTE}
+                    {nonTteCount}
                   </span>
                 )}
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-200 font-mono">
-                  {countKeluar}
+                  {keluarCount}
                 </span>
               </span>
             </button>
+
+            {user?.role === 'pimpinan' && (
+              <button
+                onClick={() => {
+                  setActiveView('dashboard');
+                  onCloseMobile();
+                }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  activeView === 'dashboard'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>Dashboard Pimpinan</span>
+              </button>
+            )}
+
+            {user?.role === 'admin' && (
+              <button
+                onClick={() => {
+                  setActiveView('audit');
+                  onCloseMobile();
+                }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  activeView === 'audit'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>Audit Log</span>
+              </button>
+            )}
           </nav>
         </div>
 
@@ -189,16 +227,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>Akses WiFi Kantor (LAN)</span>
             </button>
 
-            <button
-              onClick={() => {
-                onOpenRancanganModal();
-                onCloseMobile();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-            >
-              <BookOpen className="w-4 h-4 text-indigo-400" />
-              <span>Dokumentasi &amp; ERD</span>
-            </button>
           </div>
         </div>
       </div>
@@ -241,10 +269,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Sidebar */}
       <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{navContent}</aside>
 
-      {/* Mobile Drawer */}
       {isOpenMobile && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div

@@ -46,7 +46,7 @@ export const LanInfoModal: React.FC<LanInfoModalProps> = ({ isOpen, onClose }) =
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Mode Akses WiFi Kantor (LAN / Rp 0)
+                Mode Akses WiFi Kantor (LAN)
               </h3>
               <p className="text-[11px] text-slate-500">
                 Hanya dapat diakses oleh perangkat di jaringan WiFi kantor
