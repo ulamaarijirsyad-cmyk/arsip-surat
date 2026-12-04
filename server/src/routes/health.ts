@@ -1,5 +1,7 @@
+import os from 'os';
 import { Router } from 'express';
 import { checkDatabase, DatabaseNotConfiguredError } from '../db';
+import { config } from '../config/env';
 
 export const healthRouter = Router();
 
@@ -8,9 +10,28 @@ healthRouter.get('/health', (_req, res) => {
 });
 
 /**
+ * Daftar URL LAN lokal untuk memudahkan staf kantor mengakses server
+ * lewat WiFi internal tanpa konfigurasi domain/cloud.
+ */
+healthRouter.get('/network-info', (_req, res) => {
+  const nets = os.networkInterfaces();
+  const lanUrls: string[] = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] ?? []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        lanUrls.push(`http://${net.address}:${config.port}`);
+      }
+    }
+  }
+  res.json({
+    port: config.port,
+    lanUrls,
+    mode: 'LAN / Zero-Cost',
+  });
+});
+
+/**
  * Cek koneksi ke PostgreSQL dengan menjalankan `SELECT 1`.
- * Respons dan log sengaja tidak memuat password, connection string,
- * host, maupun pesan error asli dari driver.
  */
 healthRouter.get('/health/db', async (_req, res) => {
   try {
@@ -26,7 +47,6 @@ healthRouter.get('/health/db', async (_req, res) => {
       return;
     }
 
-    // Log hanya code & nama error, bukan pesan asli (bisa memuat detail koneksi).
     const code = (err as { code?: unknown })?.code;
     const name = err instanceof Error ? err.name : 'UnknownError';
     console.error(

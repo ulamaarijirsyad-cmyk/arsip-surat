@@ -1,18 +1,27 @@
+import os from 'os';
 import { createApp } from './app';
 import { config } from './config/env';
 import { StorageError, ensureStorageDir, validateStorageConfig } from './storage';
 
 /**
- * Phase 2E-1 — validasi konfigurasi penyimpanan SEBELUM server mulai.
- *
- * Bila STORAGE_TYPE/STORAGE_DIR tidak valid (atau direktori tidak bisa
- * dibuat), server GAGAL start dengan pesan aman lalu exit(1):
- * - pesan berasal dari StorageError (dijinakkan) atau pesan generik,
- * - TIDAK PERNAH mencetak DATABASE_URL, SESSION_SECRET, password,
- *   maupun kredensial lain.
- *
- * CLI lain (db:migrate, user:create-admin) tidak melewati blok ini sehingga
- * tetap bisa dijalankan tanpa STORAGE_DIR.
+ * Kumpulkan alamat IPv4 LAN aktif agar staf kantor bisa langsung membuka
+ * SI-ARSIP lewat WiFi/jaringan lokal tanpa biaya cloud/domain.
+ */
+function getLanAddresses(port: number): string[] {
+  const nets = os.networkInterfaces();
+  const urls: string[] = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] ?? []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        urls.push(`http://${net.address}:${port}`);
+      }
+    }
+  }
+  return urls;
+}
+
+/**
+ * Validasi konfigurasi penyimpanan SEBELUM server mulai.
  */
 try {
   const storageDir = validateStorageConfig(config.storageType, config.storageDir);
@@ -26,7 +35,15 @@ try {
 
 const app = createApp();
 
-app.listen(config.port, () => {
-  console.log(`SI-ARSIP server berjalan di port ${config.port}`);
+// Bind ke 0.0.0.0 agar dapat diakses oleh perangkat lain di WiFi/LAN kantor.
+app.listen(config.port, '0.0.0.0', () => {
+  console.log(`SI-ARSIP server berjalan di http://localhost:${config.port}`);
+  const lanUrls = getLanAddresses(config.port);
+  if (lanUrls.length > 0) {
+    console.log('Akses WiFi/LAN Kantor:');
+    for (const url of lanUrls) {
+      console.log(`  -> ${url}`);
+    }
+  }
   console.log(`Health check tersedia di /api/health (port ${config.port})`);
 });
