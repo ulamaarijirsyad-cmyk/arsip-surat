@@ -63,19 +63,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <div className="flex flex-col h-full bg-slate-900 text-slate-200 w-64 select-none">
       {/* Brand */}
       <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-sm">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="font-bold text-sm text-white tracking-tight leading-tight">
-              SI-ARSIP
-            </div>
-            <div className="text-[11px] text-slate-400 flex items-center gap-1">
-              <Building2 className="w-3 h-3 text-blue-400" />
-              <span>Operasional Kantor</span>
-            </div>
-          </div>
+        <div className="flex items-center min-w-0">
+          <img
+            src="/siarsip-banner-dark.png"
+            alt="SI-ARSIP"
+            className="h-9 w-auto object-contain"
+          />
         </div>
         <button
           onClick={onCloseMobile}
