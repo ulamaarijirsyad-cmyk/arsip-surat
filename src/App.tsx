@@ -919,7 +919,7 @@ export default function App() {
       ) : !user ? (
         <LoginForm onLogin={handleLogin} notice={authNotice} />
       ) : (
-        <div className="min-h-screen flex bg-slate-100">
+        <div className="min-h-screen flex bg-gradient-to-br from-slate-100 via-blue-50/45 to-teal-50/35">
           {/* Sidebar Navigasi Kiri */}
           <Sidebar
             activeTab={activeTab}
@@ -941,7 +941,7 @@ export default function App() {
 
           <div className="flex-1 flex flex-col min-w-0">
             {/* Compact Top Action Bar */}
-            <header className="bg-white border-b border-slate-200 sticky top-0 z-20 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+            <header className="bg-white/80 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -1029,49 +1029,49 @@ export default function App() {
                 <AuditLogView onSessionExpired={handleSessionExpired} />
               ) : (
                 <>
-                  {/* Quick Stat Cards */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  {/* Modern Quick Stat Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-gradient-to-br from-white to-blue-50/60 p-4 rounded-2xl border border-blue-200/70 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/25">
                         <Inbox className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="text-[11px] font-medium text-slate-500 block">Surat Masuk</span>
-                        <span className="text-lg font-bold text-slate-900">{totalMasuk} Dokumen</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Surat Masuk</span>
+                        <span className="text-xl font-bold text-slate-900">{totalMasuk} Dokumen</span>
                       </div>
                     </div>
 
-                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <div className="bg-gradient-to-br from-white to-indigo-50/60 p-4 rounded-2xl border border-indigo-200/70 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/25">
                         <Send className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="text-[11px] font-medium text-slate-500 block">Surat Keluar</span>
-                        <span className="text-lg font-bold text-slate-900">{totalKeluar} Dokumen</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Surat Keluar</span>
+                        <span className="text-xl font-bold text-slate-900">{totalKeluar} Dokumen</span>
                       </div>
                     </div>
 
-                    <div className="bg-white p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 shadow-xs flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <div className="bg-gradient-to-br from-white to-amber-50/80 p-4 rounded-2xl border border-amber-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/25">
                         <FileCheck className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="text-[11px] font-bold text-amber-900 block">Surat Non-TTE</span>
-                        <span className="text-lg font-bold text-amber-950">{totalNonTTE} Manual</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 block">Surat Non-TTE</span>
+                        <span className="text-xl font-bold text-amber-950">{totalNonTTE} Manual</span>
                       </div>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setIsLanModalOpen(true)}
-                      className="bg-white p-3.5 rounded-xl border border-emerald-200 hover:border-emerald-400 shadow-xs flex items-center gap-3 text-left transition-colors"
+                      className="bg-gradient-to-br from-white to-emerald-50/70 p-4 rounded-2xl border border-emerald-200/80 hover:border-emerald-400 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5 text-left"
                     >
-                      <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/25">
                         <Wifi className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="text-[11px] font-medium text-slate-500 block">Jaringan Kantor</span>
-                        <span className="text-xs font-bold text-emerald-700 block">WiFi LAN (Rp 0) &rarr;</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Jaringan Kantor</span>
+                        <span className="text-xs font-bold text-emerald-700 block mt-0.5">WiFi LAN (Rp 0) &rarr;</span>
                       </div>
                     </button>
                   </div>

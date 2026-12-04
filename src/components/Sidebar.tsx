@@ -260,7 +260,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-3 border-t border-slate-800 space-y-2.5 bg-slate-950/40">
         <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-          <span className="truncate">Mode LAN Kantor (Rp 0)</span>
+          <span className="truncate">Mode LAN Kantor </span>
         </div>
 
         {user && (
