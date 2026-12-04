@@ -17,3 +17,4 @@ coverage/
 # org milik akun pengembang — bukan untuk repo) dan cache TypeScript.
 .vercel/
 *.tsbuildinfo
+.vercel
