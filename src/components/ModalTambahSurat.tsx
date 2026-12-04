@@ -192,7 +192,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
     };
     setLampiranList([...lampiranList, newAtt]);
     try {
-      const extracted = await extractSuratMetadataFromFile(file);
+      const extracted = await extractSuratMetadataFromFile(file, (msg) => setOcrNotice(msg));
       if (extracted.nomorSurat && !nomorSurat) setNomorSurat(extracted.nomorSurat);
       if (extracted.tanggalSurat) setTanggalSurat(extracted.tanggalSurat);
       if (extracted.perihal && !perihal) setPerihal(extracted.perihal);

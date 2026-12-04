@@ -10,6 +10,7 @@ import { disposisiRouter } from './routes/disposisi';
 import { documentsRouter } from './routes/documents';
 import { auditLogsRouter } from './routes/auditLogs';
 import { statsRouter } from './routes/stats';
+import { usersRouter } from './routes/users';
 import { createSessionMiddleware } from './session/session';
 import { errorHandler } from './middleware/errorHandler';
 import { config } from './config/env';
@@ -59,6 +60,7 @@ export function createApp() {
   app.use('/api', auditLogsRouter);
   // Statistik ringkas (Phase 2H-7) — dashboard pengawasan: admin & pimpinan.
   app.use('/api', statsRouter);
+  app.use('/api', usersRouter);
 
   // Endpoint test RBAC (Phase 2C-3) — hanya saat RBAC_TEST_ROUTES=true.
   // Default mati: tidak menjadi bagian fitur produksi.

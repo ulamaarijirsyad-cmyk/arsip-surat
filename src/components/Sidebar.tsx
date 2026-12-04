@@ -13,6 +13,7 @@ import {
   Building2,
   ShieldAlert,
   BarChart3,
+  Users,
 } from 'lucide-react';
 import { AuthUser, SuratItem } from '../types';
 import { exportToCSV } from '../mockData';
@@ -21,8 +22,8 @@ import { printBukuAgenda } from '../lib/printDisposisi';
 interface SidebarProps {
   activeTab: 'semua' | 'masuk' | 'keluar';
   setActiveTab: (tab: 'semua' | 'masuk' | 'keluar') => void;
-  activeView: 'surat' | 'audit' | 'dashboard';
-  setActiveView: (view: 'surat' | 'audit' | 'dashboard') => void;
+  activeView: 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard';
+  setActiveView: (view: 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard') => void;
   items: SuratItem[];
   visibleItems: SuratItem[];
   masukCount: number;
@@ -153,6 +154,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </span>
             </button>
 
+            <button
+              onClick={() => {
+                setActiveView('analytics');
+                onCloseMobile();
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                activeView === 'analytics'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4 text-sky-400" />
+              <span>Analitik &amp; Grafik</span>
+            </button>
+
             {user?.role === 'pimpinan' && (
               <button
                 onClick={() => {
@@ -171,6 +187,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
 
             {user?.role === 'admin' && (
+              <>
+              <button
+                onClick={() => {
+                  setActiveView('users');
+                  onCloseMobile();
+                }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  activeView === 'users'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>Kelola Pengguna</span>
+              </button>
               <button
                 onClick={() => {
                   setActiveView('audit');
@@ -185,6 +216,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <ShieldAlert className="w-4 h-4" />
                 <span>Audit Log</span>
               </button>
+              </>
             )}
           </nav>
         </div>

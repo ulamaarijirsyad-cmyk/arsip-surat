@@ -32,15 +32,22 @@ import {
   KategoriSurat,
   SuratMasuk,
   SuratMasukListResponse,
+  SuratKeluar,
+  SuratKeluarListResponse,
+  LampiranDokumen,
   AuthUser
 } from './types';
-import { INITIAL_SURAT_ITEMS } from './mockData';
-import { apiFetch, ApiError } from './lib/api';
+import { apiFetch, ApiError, type ApiErrorKind } from './lib/api';
 import { uploadLampiran } from './lib/documents';
+import { buatDisposisi } from './lib/disposisi';
 import { Sidebar } from './components/Sidebar';
 import { SuratTable } from './components/SuratTable';
 import { LanInfoModal } from './components/LanInfoModal';
+import { AnalyticsView } from './components/AnalyticsView';
+import { UserManagementView } from './components/UserManagementView';
 import { printBukuAgenda } from './lib/printDisposisi';
+import { AuditLogView } from './components/AuditLogView';
+import { DashboardPimpinan } from './components/DashboardPimpinan';
 import { FilterBar } from './components/FilterBar';
 import { SuratCard } from './components/SuratCard';
 import { ModalTambahSurat } from './components/ModalTambahSurat';
@@ -50,18 +57,19 @@ import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { LoginForm } from './components/LoginForm';
 
 /**
- * Phase 2D-2 — Integrasi Surat Masuk dengan API.
+ * Phase 2D-2 — Integrasi Surat Masuk dengan API;
+ * Phase 2F-1 — Integrasi Surat Keluar dengan API.
  *
  * Sumber data:
  * - Surat Masuk  → API /api/surat-masuk (PostgreSQL) = SUMBER KEBENARAN.
- * - Surat Keluar → localStorage prototype (belum ada API, di luar scope).
+ * - Surat Keluar → API /api/surat-keluar (PostgreSQL) = SUMBER KEBENARAN.
+ * - Lampiran     → API /api/surat-{masuk|keluar}/:id/documents.
  * - Auth         → GET /api/auth/me (cookie server-side, bukan localStorage).
  *
- * localStorage LAMA tidak dihapus; data Surat Masuk lama dipertahankan
- * apa adanya untuk kompatibilitas mundur tetapi tidak pernah dibaca
- * sebagai daftar surat masuk.
+ * localStorage LAMA tidak dihapus, tidak dibaca, dan tidak ditulis lagi —
+ * data prototipe (Surat Masuk maupun Keluar) dibiarkan apa adanya untuk
+ * kompatibilitas mundur, tetapi TIDAK PERNAH menjadi daftar surat.
  */
-const STORAGE_KEY = 'si_arsip_capstone_items_v1';
 const PAGE_SIZE = 20; // default limit backend (maksimum 100)
 
 const KATEGORI_LIST: KategoriSurat[] = [
@@ -93,31 +101,113 @@ function mapSuratMasukToItem(s: SuratMasuk): SuratItem {
     kategori,
     penandatangan: s.penandatangan ?? undefined,
     sifatSurat: s.sifat_surat,
+    // Badge status disposisi — nilai turunan dari server (Phase 2G-1).
+    statusDisposisi: s.status_disposisi,
     lampiran: [],
     apiSource: true
   };
 }
 
 /**
- * Muat data SURAT KELUAR dari localStorage (prototype).
- * Surat MASUK tidak pernah dibaca dari localStorage — datanya dari API.
+ * Body JSON untuk POST & PUT /api/surat-masuk — skema kedua endpoint sama
+ * persis (validateSuratMasukBody: full-replace, validasi ketat).
+ * id / created_by / created_at / deleted_at TIDAK PERNAH dikirim.
+ * nomorAgenda/tujuan/lokasi/ttd tidak ada di schema API surat masuk.
  */
-function loadLocalKeluarItems(): SuratItem[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        const keluar = parsed.filter(
-          (i): i is SuratItem => !!i && (i as SuratItem).jenis === 'keluar'
-        );
-        if (keluar.length > 0) return keluar;
-      }
-    }
-  } catch {
-    // fallback ke data awal
+function buildSuratMasukBody(item: SuratItem): Record<string, unknown> {
+  return {
+    nomor_surat: item.nomorSurat,
+    tanggal_surat: item.tanggalSurat,
+    tanggal_diterima: item.tanggalDiterimaAtauKirim,
+    asal_instansi: item.asalPengirim,
+    perihal: item.perihal,
+    jenis_surat: item.kategori,
+    sifat_surat: item.sifatSurat || 'Biasa',
+    penandatangan: item.penandatangan || null,
+    keterangan: item.ringkasanIsi || null
+  };
+}
+
+/** Mapper respons API /api/surat-keluar → model tampilan SuratItem. */
+function mapSuratKeluarToItem(s: SuratKeluar): SuratItem {
+  const kategori: KategoriSurat = KATEGORI_LIST.includes(s.jenis_surat as KategoriSurat)
+    ? (s.jenis_surat as KategoriSurat)
+    : 'Lainnya';
+  return {
+    id: String(s.id),
+    jenis: 'keluar',
+    nomorSurat: s.nomor_surat,
+    nomorAgenda: '', // kolom nomor agenda belum ada di API (catatan gap, sama seperti surat masuk)
+    tanggalSurat: s.tanggal_surat,
+    tanggalDiterimaAtauKirim: s.tanggal_kirim,
+    // Kolom "bagian pembuat" (asal) tidak ada di schema API surat keluar
+    // (catatan gap, sama seperti kolom tujuan pada surat masuk).
+    asalPengirim: '',
+    tujuanSurat: s.tujuan_instansi,
+    perihal: s.perihal,
+    ringkasanIsi: s.keterangan ?? '',
+    kategori,
+    sifatSurat: s.sifat_surat,
+    // Vocabulary status_tte (placeholder phase TTE): token API → label UI.
+    tipeTandaTangan: s.status_tte === 'elektronik' ? 'TTE (Elektronik)' : 'Manual / Basah',
+    penandatangan: s.penandatangan ?? undefined,
+    lampiran: [],
+    apiSource: true
+  };
+}
+
+/**
+ * Body JSON untuk POST & PUT /api/surat-keluar — skema kedua endpoint sama
+ * persis (validateSuratKeluarBody: full-replace, validasi ketat).
+ * id / created_by / created_at / deleted_at TIDAK PERNAH dikirim.
+ */
+function buildSuratKeluarBody(item: SuratItem): Record<string, unknown> {
+  return {
+    nomor_surat: item.nomorSurat,
+    tanggal_surat: item.tanggalSurat,
+    tanggal_kirim: item.tanggalDiterimaAtauKirim,
+    tujuan_instansi: item.tujuanSurat,
+    perihal: item.perihal,
+    jenis_surat: item.kategori,
+    sifat_surat: item.sifatSurat || 'Biasa',
+    penandatangan: item.penandatangan || null,
+    status_tte: item.tipeTandaTangan === 'TTE (Elektronik)' ? 'elektronik' : 'manual',
+    keterangan: item.ringkasanIsi || null
+  };
+}
+
+/**
+ * Upload berkas hasil staging SETELAH surat memiliki ID valid (masuk
+ * maupun keluar). Tanpa ID → upload tidak pernah dikirim (tidak ada
+ * surat yatim). Kegagalan per-file dikumpulkan; sesi berakhir → stop.
+ */
+async function uploadBerkasSetelahCreate(
+  suratId: number | null,
+  lampiran: LampiranDokumen[],
+  jenis: JenisSurat,
+  onUnauthorized: () => void
+): Promise<{ terkirim: number; galat: string[] }> {
+  const berkas = lampiran.filter(att => att.file instanceof File);
+  let terkirim = 0;
+  const galat: string[] = [];
+  if (suratId === null) {
+    if (berkas.length > 0) galat.push('ID surat tidak diterima server.');
+    return { terkirim, galat };
   }
-  return INITIAL_SURAT_ITEMS.filter(i => i.jenis === 'keluar');
+  for (const att of berkas) {
+    try {
+      await uploadLampiran(suratId, att.file as File, jenis);
+      terkirim += 1;
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'unauthorized') {
+        onUnauthorized();
+        galat.push('Sesi login berakhir saat mengunggah lampiran.');
+        break;
+      }
+      galat.push(err instanceof ApiError ? err.message : 'Gagal mengunggah file.');
+    }
+  }
+  return { terkirim, galat };
 }
 
 /** 'YYYY-MM' → rentang tanggal diterima untuk filter backend. */
@@ -134,27 +224,45 @@ function monthToRange(yyyymm: string): { dari: string; sampai: string } | null {
   };
 }
 
-export default function App() {
-  // -----------------------------------------------------------------------
-  // Data lokal: HANYA surat keluar (prototype localStorage).
-  // -----------------------------------------------------------------------
-  const [items, setItems] = useState<SuratItem[]>(loadLocalKeluarItems);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const stored: unknown = raw ? JSON.parse(raw) : [];
-      // Entri Surat Masuk LAMA dipertahankan apa adanya (kompatibilitas mundur),
-      // tetapi TIDAK PERNAH dibaca lagi sebagai daftar surat masuk.
-      const storedMasuk = Array.isArray(stored)
-        ? stored.filter((i): boolean => !!i && (i as SuratItem).jenis === 'masuk')
-        : [];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...storedMasuk, ...items]));
-    } catch {
-      // localStorage tidak tersedia/penuh — sumber data utama tetap server.
+/**
+ * Pesan gagal MEMUAT DAFTAR. Catatan penting: keadaan "data kosong" BUKAN
+ * kegagalan — itu status 'ready' + 0 baris, dan ditampilkan panel kosong
+ * terpisah. Fungsi ini hanya untuk kegagalan request.
+ *
+ * 404 pada endpoint daftar berarti route tidak terdaftar di backend yang
+ * sedang berjalan (mis. server lama belum di-restart setelah endpoint baru
+ * ditambahkan) — BUKAN berarti suratnya tidak ada, jadi pesannya dibedakan.
+ */
+function pesanGagalDaftar(err: unknown, label: string): string {
+  if (err instanceof ApiError) {
+    if (err.kind === 'notFound') {
+      return `Layanan ${label} tidak tersedia di server. Pastikan backend dijalankan dengan versi terbaru.`;
     }
-  }, [items]);
+    return err.message;
+  }
+  return `Gagal memuat ${label}.`;
+}
 
+/** Subjudul panel error — disesuaikan jenis kegagalannya (koneksi vs server vs layanan). */
+function hintGagalDaftar(kind: ApiErrorKind | null): string {
+  switch (kind) {
+    case 'network':
+      return 'Periksa koneksi ke server kantor lalu coba lagi.';
+    case 'server':
+      return 'Server sedang mengalami gangguan. Coba lagi beberapa saat.';
+    case 'notFound':
+      return 'Endpoint tidak ditemukan di backend — jalankan backend dengan versi kode terbaru.';
+    case 'forbidden':
+      return 'Akun Anda tidak memiliki izin untuk membaca daftar ini.';
+    case 'badRequest':
+    case 'rateLimited':
+      return 'Periksa kriteria pencarian atau filter, lalu muat ulang.';
+    default:
+      return 'Coba lagi; bila berulang, hubungi admin sistem.';
+  }
+}
+
+export default function App() {
   // -----------------------------------------------------------------------
   // Tab & Filters (dideklarasikan sebelum effect yang menggunakannya)
   // -----------------------------------------------------------------------
@@ -162,6 +270,9 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState(false);
   const [isLanModalOpen, setIsLanModalOpen] = useState(false);
+  /** Tampilan aktif: daftar surat (default), Audit Log (admin, 2H-5),
+   *  atau Dashboard Pemimpin (pimpinan, 2H-7). */
+  const [activeView, setActiveView] = useState<'surat' | 'analytics' | 'users' | 'audit' | 'dashboard'>('surat');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedKategori, setSelectedKategori] = useState('');
   const [filterTipeTtd, setFilterTipeTtd] = useState('');
@@ -211,9 +322,14 @@ export default function App() {
     }
     setUser(null);
     setAuthNotice('');
+    setActiveView('surat');
     setMasukItems([]);
     setPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
     setMasukStatus('loading');
+    setKeluarItems([]);
+    setKeluarPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
+    setKeluarStatus('loading');
+    setNonTteTotal(null);
     setSelectedDetailItem(null);
     setDetailError('');
   };
@@ -221,6 +337,7 @@ export default function App() {
   /** Dipanggil saat API menjawab 401 di tengah sesi. */
   const handleSessionExpired = () => {
     setUser(null);
+    setActiveView('surat');
     setAuthNotice('Anda belum login atau sesi telah berakhir.');
   };
 
@@ -236,6 +353,8 @@ export default function App() {
   });
   const [masukStatus, setMasukStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [masukError, setMasukError] = useState('');
+  /** Jenis kegagalan muat daftar (membedakan pesan: koneksi/server/layanan). */
+  const [masukErrorKind, setMasukErrorKind] = useState<ApiErrorKind | null>(null);
   const [page, setPage] = useState(1);
   const [debouncedQ, setDebouncedQ] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
@@ -246,14 +365,16 @@ export default function App() {
     const timer = setTimeout(() => {
       setDebouncedQ(searchQuery.trim());
       setPage(1);
+      setKeluarPage(1);
     }, 400);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Ganti filter → kembali ke halaman pertama.
+  // Ganti filter → kembali ke halaman pertama (kedua daftar).
   useEffect(() => {
     setPage(1);
-  }, [selectedKategori, filterBulan]);
+    setKeluarPage(1);
+  }, [selectedKategori, filterBulan, filterTipeTtd]);
 
   useEffect(() => {
     if (!user) return;
@@ -280,6 +401,8 @@ export default function App() {
         if (seq !== requestSeqRef.current) return; // respons basi → abaikan
         setMasukItems(res.data.map(mapSuratMasukToItem));
         setPagination(res.pagination);
+        setMasukError('');
+        setMasukErrorKind(null);
         setMasukStatus('ready');
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
@@ -287,11 +410,87 @@ export default function App() {
           handleSessionExpired();
           return;
         }
-        setMasukError(err instanceof ApiError ? err.message : 'Gagal memuat surat masuk.');
+        setMasukError(pesanGagalDaftar(err, 'surat masuk'));
+        setMasukErrorKind(err instanceof ApiError ? err.kind : 'server');
         setMasukStatus('error');
       }
     })();
   }, [user, page, debouncedQ, selectedKategori, filterBulan, refreshTick]);
+
+  // -----------------------------------------------------------------------
+  // Daftar Surat Keluar dari API (Phase 2F-1) — pola sama seperti masuk:
+  // pagination + filter dari SERVER (q, kategori, tipe TTD, rentang bulan).
+  // -----------------------------------------------------------------------
+  const [keluarItems, setKeluarItems] = useState<SuratItem[]>([]);
+  const [keluarPagination, setKeluarPagination] = useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 0
+  });
+  const [keluarStatus, setKeluarStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [keluarError, setKeluarError] = useState('');
+  /** Jenis kegagalan muat daftar (membedakan pesan: koneksi/server/layanan). */
+  const [keluarErrorKind, setKeluarErrorKind] = useState<ApiErrorKind | null>(null);
+  const [keluarPage, setKeluarPage] = useState(1);
+  /** Total surat keluar Non-TTE (global, tanpa filter) untuk kartu statistik. */
+  const [nonTteTotal, setNonTteTotal] = useState<number | null>(null);
+  const keluarSeqRef = useRef(0);
+
+  /** 'Manual / Basah' | 'TTE (Elektronik)' → token status_tte di API. */
+  function tipeTtdToStatusToken(tipe: string): string | null {
+    if (!tipe) return null;
+    return tipe === 'TTE (Elektronik)' ? 'elektronik' : 'manual';
+  }
+
+  useEffect(() => {
+    if (!user) return;
+
+    const seq = ++keluarSeqRef.current;
+    setKeluarStatus('loading');
+
+    const params = new URLSearchParams();
+    params.set('page', String(keluarPage));
+    params.set('limit', String(PAGE_SIZE));
+    if (debouncedQ) params.set('q', debouncedQ);
+    if (selectedKategori) params.set('jenis_surat', selectedKategori);
+    const statusToken = tipeTtdToStatusToken(filterTipeTtd);
+    if (statusToken) params.set('status_tte', statusToken);
+    if (filterBulan) {
+      const range = monthToRange(filterBulan);
+      if (range) {
+        params.set('tanggal_dari', range.dari);
+        params.set('tanggal_sampai', range.sampai);
+      }
+    }
+
+    (async () => {
+      try {
+        // Query kedua (limit=1, tanpa filter) → total Non-TTE global untuk
+        // kartu statistik; jumlah baris tidak dibaca, hanya pagination.total.
+        const [res, resNonTte] = await Promise.all([
+          apiFetch<SuratKeluarListResponse>(`/surat-keluar?${params.toString()}`),
+          apiFetch<SuratKeluarListResponse>('/surat-keluar?limit=1&status_tte=manual')
+        ]);
+        if (seq !== keluarSeqRef.current) return; // respons basi → abaikan
+        setKeluarItems(res.data.map(mapSuratKeluarToItem));
+        setKeluarPagination(res.pagination);
+        setNonTteTotal(resNonTte.pagination.total);
+        setKeluarError('');
+        setKeluarErrorKind(null);
+        setKeluarStatus('ready');
+      } catch (err) {
+        if (seq !== keluarSeqRef.current) return;
+        if (err instanceof ApiError && err.kind === 'unauthorized') {
+          handleSessionExpired();
+          return;
+        }
+        setKeluarError(pesanGagalDaftar(err, 'surat keluar'));
+        setKeluarErrorKind(err instanceof ApiError ? err.kind : 'server');
+        setKeluarStatus('error');
+      }
+    })();
+  }, [user, keluarPage, debouncedQ, selectedKategori, filterTipeTtd, filterBulan, refreshTick]);
 
   // -----------------------------------------------------------------------
   // Detail surat (GET /api/surat-masuk/:id untuk baris dari API).
@@ -305,8 +504,8 @@ export default function App() {
     setSelectedDetailItem(item);
     setDetailError('');
 
-    if (item.jenis !== 'masuk' || !item.apiSource) {
-      // Surat keluar (prototype lokal) → data lokal sudah lengkap.
+    if (!item.apiSource) {
+      // Baris non-API tidak ada lagi (semua surat dari server) — fallback aman.
       detailSeqRef.current++;
       setDetailLoading(false);
       return;
@@ -314,11 +513,19 @@ export default function App() {
 
     const seq = ++detailSeqRef.current;
     setDetailLoading(true);
+    const endpoint = item.jenis === 'keluar' ? '/surat-keluar/' : '/surat-masuk/';
     (async () => {
       try {
-        const res = await apiFetch<{ data: SuratMasuk }>(`/surat-masuk/${item.id}`);
+        const res =
+          item.jenis === 'keluar'
+            ? await apiFetch<{ data: SuratKeluar }>(`${endpoint}${item.id}`)
+            : await apiFetch<{ data: SuratMasuk }>(`${endpoint}${item.id}`);
         if (seq !== detailSeqRef.current) return; // modal sudah ditutup/ganti
-        setSelectedDetailItem(mapSuratMasukToItem(res.data));
+        setSelectedDetailItem(
+          item.jenis === 'keluar'
+            ? mapSuratKeluarToItem(res.data as SuratKeluar)
+            : mapSuratMasukToItem(res.data as SuratMasuk)
+        );
         setDetailLoading(false);
       } catch (err) {
         if (seq !== detailSeqRef.current) return;
@@ -348,6 +555,8 @@ export default function App() {
   // -----------------------------------------------------------------------
   const [isTambahModalOpen, setIsTambahModalOpen] = useState(false);
   const [defaultJenisTambah, setDefaultJenisTambah] = useState<JenisSurat>('masuk');
+  // Surat Masuk yang sedang DIUBAH (mode edit modal tambah) — null = mode tambah.
+  const [editingItem, setEditingItem] = useState<SuratItem | null>(null);
   const [isRancanganModalOpen, setIsRancanganModalOpen] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<{ url: string; title: string } | null>(null);
   const [flash, setFlash] = useState('');
@@ -400,17 +609,7 @@ export default function App() {
       try {
         const res = await apiFetch<{ data?: SuratMasuk }>('/surat-masuk', {
           method: 'POST',
-          body: {
-            nomor_surat: newItem.nomorSurat,
-            tanggal_surat: newItem.tanggalSurat,
-            tanggal_diterima: newItem.tanggalDiterimaAtauKirim,
-            asal_instansi: newItem.asalPengirim,
-            perihal: newItem.perihal,
-            jenis_surat: newItem.kategori,
-            sifat_surat: newItem.sifatSurat || 'Biasa',
-            penandatangan: newItem.penandatangan || null,
-            keterangan: newItem.ringkasanIsi || null
-          }
+          body: buildSuratMasukBody(newItem)
         });
         const id = Number(res.data?.id);
         suratId = Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -422,25 +621,31 @@ export default function App() {
       }
 
       // Upload lampiran HANYA setelah surat ada dan memiliki ID valid.
-      // Tanpa ID → upload tidak pernah dikirim (tidak ada surat yatim).
-      const berkas = newItem.lampiran.filter(att => att.file instanceof File);
-      let terkirim = 0;
-      const galat: string[] = [];
-      if (suratId === null) {
-        if (berkas.length > 0) galat.push('ID surat tidak diterima server.');
-      } else {
-        for (const att of berkas) {
-          try {
-            await uploadLampiran(suratId, att.file as File);
-            terkirim += 1;
-          } catch (err) {
-            if (err instanceof ApiError && err.kind === 'unauthorized') {
-              handleSessionExpired();
-              galat.push('Sesi login berakhir saat mengunggah lampiran.');
-              break;
-            }
-            galat.push(err instanceof ApiError ? err.message : 'Gagal mengunggah file.');
-          }
+      const { terkirim, galat } = await uploadBerkasSetelahCreate(
+        suratId,
+        newItem.lampiran,
+        'masuk',
+        handleSessionExpired
+      );
+
+      // Disposisi awal dari form "Instruksi Disposisi" (Phase 2G-1): kirim
+      // SETELAH surat tersimpan. Gagal TIDAK membatalkan surat & TIDAK
+      // dilempar (seperti lampiran) — modal bisa tertutup tanpa risiko
+      // surat duplikat; kegagalan di-flash sebagai peringatan.
+      let disposisiTerkirim = false;
+      let galatDisposisi = '';
+      const instruksiAwal = newItem.disposisi?.[0];
+      if (instruksiAwal && suratId) {
+        try {
+          await buatDisposisi(String(suratId), {
+            kepada: instruksiAwal.kepada,
+            instruksi: instruksiAwal.instruksi,
+            catatan: instruksiAwal.catatan ?? null
+          });
+          disposisiTerkirim = true;
+        } catch (err) {
+          if (err instanceof ApiError && err.kind === 'unauthorized') handleSessionExpired();
+          galatDisposisi = err instanceof ApiError ? err.message : 'Gagal mengirim disposisi awal.';
         }
       }
 
@@ -448,36 +653,105 @@ export default function App() {
       setPage(1);
       setRefreshTick(t => t + 1);
 
-      if (galat.length > 0) {
+      const rincianGagal: string[] = [];
+      if (galat.length > 0) rincianGagal.push(`${galat.length} lampiran gagal: ${galat[0]}`);
+      if (galatDisposisi) rincianGagal.push(`disposisi gagal: ${galatDisposisi}`);
+
+      if (rincianGagal.length > 0) {
         // SENGAJA tidak melempar error: surat SUDAH terbuat, dan error yang
         // membuat modal tetap terbuka bisa memicu POST kedua (surat duplikat).
         showFlash(
           `Surat tersimpan${terkirim > 0 ? ` (${terkirim} lampiran terunggah)` : ''}, ` +
-            `tetapi ${galat.length} lampiran gagal: ${galat[0]}`,
+            `tetapi ${rincianGagal.join('; ')}`,
           true
         );
-      } else if (berkas.length > 0) {
-        showFlash(`Surat masuk berhasil ditambahkan (${berkas.length} lampiran terunggah).`);
+      } else if (terkirim > 0 && disposisiTerkirim) {
+        showFlash(`Surat masuk berhasil ditambahkan (${terkirim} lampiran terunggah, 1 disposisi terkirim).`);
+      } else if (terkirim > 0) {
+        showFlash(`Surat masuk berhasil ditambahkan (${terkirim} lampiran terunggah).`);
+      } else if (disposisiTerkirim) {
+        showFlash('Surat masuk berhasil ditambahkan (1 disposisi terkirim).');
       } else {
         showFlash('Surat masuk berhasil ditambahkan.');
       }
       return;
     }
 
-    // Surat keluar: tetap prototype lokal (API-nya di luar scope phase ini).
-    setItems([newItem, ...items]);
-    showFlash('Surat keluar berhasil disimpan.');
+    // Surat keluar (Phase 2F-1): pola sama seperti surat masuk.
+    let suratId: number | null = null;
+    try {
+      const res = await apiFetch<{ data?: SuratKeluar }>('/surat-keluar', {
+        method: 'POST',
+        body: buildSuratKeluarBody(newItem)
+      });
+      const id = Number(res.data?.id);
+      suratId = Number.isSafeInteger(id) && id > 0 ? id : null;
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'unauthorized') handleSessionExpired();
+      throw err;
+    }
+
+    const { terkirim, galat } = await uploadBerkasSetelahCreate(
+      suratId,
+      newItem.lampiran,
+      'keluar',
+      handleSessionExpired
+    );
+
+    setKeluarPage(1);
+    setRefreshTick(t => t + 1);
+
+    if (galat.length > 0) {
+      showFlash(
+        `Surat tersimpan${terkirim > 0 ? ` (${terkirim} lampiran terunggah)` : ''}, ` +
+          `tetapi ${galat.length} lampiran gagal: ${galat[0]}`,
+        true
+      );
+    } else if (terkirim > 0) {
+      showFlash(`Surat keluar berhasil ditambahkan (${terkirim} lampiran terunggah).`);
+    } else {
+      showFlash('Surat keluar berhasil ditambahkan.');
+    }
   };
 
-  const handleAddDisposisi = (suratId: string, disposisi: DisposisiLog) => {
-    const target = items.find(i => i.id === suratId);
+  /**
+   * Kirim disposisi dari form modal detail (Phase 2G-1).
+   *
+   * Surat dari API → POST /api/surat-masuk/:id/disposisi (server adalah
+   * sumber kebenaran). Error DILEMPAR agar modal menampilkan pesan ramah;
+   * modal memuat ulang timeline-nya sendiri setelah sukses.
+   * Baris non-API (tidak ada lagi — semua surat masuk dari API) tetap
+   * memakai perilaku lokal lama di bawah.
+   */
+  const handleAddDisposisi = async (suratId: string, disposisi: DisposisiLog) => {
+    const target = masukItems.find(i => i.id === suratId);
+
     if (!target || target.apiSource) {
-      // Surat dari API: fitur disposisi menyusul pada phase tersendiri.
-      alert('Fitur disposisi untuk surat dari server akan tersedia pada phase berikutnya.');
+      try {
+        await buatDisposisi(suratId, {
+          kepada: disposisi.kepada,
+          instruksi: disposisi.instruksi,
+          catatan: disposisi.catatan ?? null
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.kind === 'unauthorized') handleSessionExpired();
+        throw err;
+      }
+      // Badge kartu: baris baru berstatus 'menunggu' → rantai belum selesai.
+      setMasukItems(prev =>
+        prev.map(i => (i.id === suratId ? { ...i, statusDisposisi: 'Diteruskan ke Seksi/Staf' as const } : i))
+      );
+      setSelectedDetailItem(prev =>
+        prev && prev.id === suratId
+          ? { ...prev, statusDisposisi: 'Diteruskan ke Seksi/Staf' as const }
+          : prev
+      );
       return;
     }
 
-    const updated = items.map(item => {
+    // Cabang lokal (tidak tercapai saat ini — semua surat masuk dari API);
+    // dipertahankan agar perilaku tetap sama bila ada baris non-API.
+    const updated = masukItems.map(item => {
       if (item.id === suratId) {
         const currentDisp = item.disposisi || [];
         return {
@@ -488,7 +762,7 @@ export default function App() {
       }
       return item;
     });
-    setItems(updated);
+    setMasukItems(updated);
     if (selectedDetailItem && selectedDetailItem.id === suratId) {
       const currentDisp = selectedDetailItem.disposisi || [];
       setSelectedDetailItem({
@@ -497,6 +771,72 @@ export default function App() {
         disposisi: [...currentDisp, disposisi]
       });
     }
+  };
+
+  // -----------------------------------------------------------------------
+  // Ubah & Hapus Surat (PUT/DELETE /api/surat-masuk/:id & /api/surat-keluar/:id).
+  // Kedua endpoint sudah tersedia & teruji; RBAC: admin (2H-6).
+  // -----------------------------------------------------------------------
+
+  /** Buka form Ubah dengan nilai tersimpan — hanya surat dari API (kedua jenis). */
+  const handleOpenEditSurat = (item: SuratItem) => {
+    if (!item.apiSource) return;
+    setEditingItem(item);
+  };
+
+  /**
+   * Simpan perubahan via PUT (full-replace — TIDAK membuat surat baru).
+   * Endpoint mengikuti jenis surat (masuk ↔ keluar).
+   * Sukses → perbarui detail yang terbuka di belakang + segarkan daftar.
+   * Gagal → error DILEMPAR agar modal edit menampilkan pesan ramah
+   * (400/403/404); tidak ada baris yang berubah di server.
+   */
+  const handleUbahSurat = async (edited: SuratItem) => {
+    try {
+      if (edited.jenis === 'keluar') {
+        const res = await apiFetch<{ data?: SuratKeluar }>(`/surat-keluar/${edited.id}`, {
+          method: 'PUT',
+          body: buildSuratKeluarBody(edited)
+        });
+        if (res.data && selectedDetailItem && selectedDetailItem.id === edited.id) {
+          setSelectedDetailItem(mapSuratKeluarToItem(res.data));
+        }
+        setRefreshTick(t => t + 1);
+        showFlash('Perubahan surat keluar berhasil disimpan.');
+      } else {
+        const res = await apiFetch<{ data?: SuratMasuk }>(`/surat-masuk/${edited.id}`, {
+          method: 'PUT',
+          body: buildSuratMasukBody(edited)
+        });
+        if (res.data && selectedDetailItem && selectedDetailItem.id === edited.id) {
+          setSelectedDetailItem(mapSuratMasukToItem(res.data));
+        }
+        setRefreshTick(t => t + 1);
+        showFlash('Perubahan surat masuk berhasil disimpan.');
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'unauthorized') handleSessionExpired();
+      throw err;
+    }
+  };
+
+  /**
+   * Hapus surat (soft delete di server: baris tetap ada, deleted_at
+   * terisi). Endpoint mengikuti jenis surat.
+   * Sukses → tutup modal detail, segarkan daftar, toast.
+   * Gagal → error DILEMPAR agar modal detail menampilkan pesannya.
+   */
+  const handleHapusSurat = async (item: SuratItem) => {
+    const endpoint = item.jenis === 'keluar' ? `/surat-keluar/${item.id}` : `/surat-masuk/${item.id}`;
+    try {
+      await apiFetch(endpoint, { method: 'DELETE' });
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'unauthorized') handleSessionExpired();
+      throw err;
+    }
+    handleCloseDetail();
+    setRefreshTick(t => t + 1);
+    showFlash(item.jenis === 'keluar' ? 'Surat keluar berhasil dihapus.' : 'Surat masuk berhasil dihapus.');
   };
 
   const handleResetFilters = () => {
@@ -508,63 +848,66 @@ export default function App() {
 
   // -----------------------------------------------------------------------
   // Filter & turunan tampilan
+  // (filter server-side sudah diterapkan pada effect masing-masing daftar)
   // -----------------------------------------------------------------------
-
-  // Surat keluar: difilter lokal seperti prototype (tanpa request).
-  const filteredKeluarItems = useMemo(() => {
-    return items.filter(item => {
-      if (selectedKategori && item.kategori !== selectedKategori) return false;
-      if (filterTipeTtd && item.tipeTandaTangan !== filterTipeTtd) return false;
-      if (filterBulan) {
-        const matchSurat = item.tanggalSurat.startsWith(filterBulan);
-        const matchCatat = item.tanggalDiterimaAtauKirim.startsWith(filterBulan);
-        if (!matchSurat && !matchCatat) return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const inPerihal = item.perihal.toLowerCase().includes(q);
-        const inNomor = item.nomorSurat.toLowerCase().includes(q);
-        const inAgenda = item.nomorAgenda.toLowerCase().includes(q);
-        const inAsal = item.asalPengirim.toLowerCase().includes(q);
-        const inTujuan = item.tujuanSurat.toLowerCase().includes(q);
-        const inIsi = item.ringkasanIsi.toLowerCase().includes(q);
-        const inTtd = item.penandatangan?.toLowerCase().includes(q) || false;
-        const inTipeTtd = item.tipeTandaTangan?.toLowerCase().includes(q) || false;
-
-        if (!inPerihal && !inNomor && !inAgenda && !inAsal && !inTujuan && !inIsi && !inTtd && !inTipeTtd) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [items, selectedKategori, filterTipeTtd, filterBulan, searchQuery]);
 
   const visibleItems = useMemo(() => {
     if (activeTab === 'masuk') return masukItems;
-    if (activeTab === 'keluar') return filteredKeluarItems;
-    return [...masukItems, ...filteredKeluarItems];
-  }, [activeTab, masukItems, filteredKeluarItems]);
+    if (activeTab === 'keluar') return keluarItems;
+    return [...masukItems, ...keluarItems];
+  }, [activeTab, masukItems, keluarItems]);
 
-  // Panel daftar: loading/error hanya relevan bila tab menyertakan surat masuk.
-  const isListLoading = activeTab !== 'keluar' && masukStatus === 'loading';
+  // Panel daftar: gabungkan status loading/error kedua daftar yang tampil.
   const listPanel: 'loading' | 'error' | 'ready' =
-    activeTab === 'keluar' ? 'ready' : masukStatus;
+    activeTab === 'masuk'
+      ? masukStatus
+      : activeTab === 'keluar'
+        ? keluarStatus
+        : masukStatus === 'loading' || keluarStatus === 'loading'
+          ? 'loading'
+          : masukStatus === 'error' || keluarStatus === 'error'
+            ? 'error'
+            : 'ready';
+  const isListLoading = listPanel === 'loading';
+  const listError =
+    activeTab === 'masuk'
+      ? masukError
+      : activeTab === 'keluar'
+        ? keluarError
+        : masukError || keluarError;
+  // Jenis kegagalan yang sama, untuk memilih subjudul panel error yang sesuai
+  // (koneksi vs server vs layanan tidak tersedia).
+  const listErrorKind: ApiErrorKind | null =
+    activeTab === 'masuk'
+      ? masukErrorKind
+      : activeTab === 'keluar'
+        ? keluarErrorKind
+        : masukError
+          ? masukErrorKind
+          : keluarErrorKind;
 
   const listTotal =
     activeTab === 'masuk'
       ? pagination.total
       : activeTab === 'keluar'
-        ? items.length
-        : pagination.total + items.length;
+        ? keluarPagination.total
+        : pagination.total + keluarPagination.total;
+
+  // Pagination yang ditampilkan mengikuti tab aktif.
+  const listPagination = activeTab === 'keluar' ? keluarPagination : pagination;
+  const listPage = activeTab === 'keluar' ? keluarPage : page;
+  const setListPage = activeTab === 'keluar' ? setKeluarPage : setPage;
+  const listPageLabel = activeTab === 'keluar' ? 'surat keluar' : 'surat masuk';
 
   // Statistik
   const totalMasuk = pagination.total;
-  const totalKeluar = items.filter(i => i.jenis === 'keluar').length;
-  const totalNonTTE = items.filter(i => i.jenis === 'keluar' && i.tipeTandaTangan === 'Manual / Basah').length;
+  const totalKeluar = keluarPagination.total;
+  const totalNonTTE = nonTteTotal ?? 0;
 
-  // Role-based UI (pimpinan read-only). UI hiding BUKAN keamanan —
-  // backend tetap menjalankan requireRole pada setiap request tulis.
-  const canWrite = user !== null && (user.role === 'admin' || user.role === 'petugas');
+  // Role-based UI (Phase 2H-6: tulis hanya admin; pimpinan & petugas legacy
+  // read-only). UI hiding BUKAN keamanan — backend tetap menjalankan
+  // requireRole pada setiap request tulis.
+  const canWrite = user !== null && user.role === 'admin';
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col">
@@ -581,9 +924,13 @@ export default function App() {
           <Sidebar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            items={[...masukItems, ...items]}
+            activeView={activeView}
+            setActiveView={setActiveView}
+            items={[...masukItems, ...keluarItems]}
             visibleItems={visibleItems}
             masukCount={pagination.total}
+            keluarCount={keluarPagination.total}
+            nonTteCount={nonTteTotal ?? 0}
             user={user}
             onLogout={handleLogout}
             onOpenRancanganModal={() => setIsRancanganModalOpen(true)}
@@ -592,7 +939,6 @@ export default function App() {
             onCloseMobile={() => setIsSidebarOpenMobile(false)}
           />
 
-          {/* Area Konten Utama */}
           <div className="flex-1 flex flex-col min-w-0">
             {/* Compact Top Action Bar */}
             <header className="bg-white border-b border-slate-200 sticky top-0 z-20 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
@@ -607,11 +953,19 @@ export default function App() {
                 </button>
                 <div>
                   <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                    {activeTab === 'semua'
-                      ? 'Semua Arsip Surat'
-                      : activeTab === 'masuk'
-                        ? 'Arsip Surat Masuk'
-                        : 'Arsip Surat Keluar'}
+                    {activeView === 'analytics'
+                      ? 'Analitik & Grafik Arsip'
+                      : activeView === 'users'
+                        ? 'Kelola Pengguna Sistem'
+                        : activeView === 'audit'
+                          ? 'Audit Log Aktivitas'
+                          : activeView === 'dashboard'
+                        ? 'Dashboard Pimpinan'
+                        : activeTab === 'semua'
+                          ? 'Semua Arsip Surat'
+                          : activeTab === 'masuk'
+                            ? 'Arsip Surat Masuk'
+                            : 'Arsip Surat Keluar'}
                   </h1>
                   <p className="text-xs text-slate-500">
                     Pencarian arsip, pelacakan disposisi, dan dokumentasi lampiran fisik/PDF kantor
@@ -620,15 +974,17 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => printBukuAgenda(visibleItems, 'Buku Agenda Arsip Surat')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-300 transition-colors"
-                  title="Cetak Buku Agenda resmi dari daftar surat saat ini"
-                >
-                  <Printer className="w-3.5 h-3.5 text-slate-600" />
-                  <span className="hidden sm:inline">Cetak Agenda</span>
-                </button>
+                {activeView === 'surat' && (
+                  <button
+                    type="button"
+                    onClick={() => printBukuAgenda(visibleItems, 'Buku Agenda Arsip Surat')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-300 transition-colors"
+                    title="Cetak Buku Agenda resmi dari daftar surat saat ini"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-600" />
+                    <span className="hidden sm:inline">Cetak Agenda</span>
+                  </button>
+                )}
 
                 {canWrite && (
                   <>
@@ -654,164 +1010,166 @@ export default function App() {
             </header>
 
             <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
-              {/* Quick Stat Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <Inbox className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-500 block">Surat Masuk</span>
-                    <span className="text-lg font-bold text-slate-900">{totalMasuk} Dokumen</span>
-                  </div>
-                </div>
-
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                    <Send className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-500 block">Surat Keluar</span>
-                    <span className="text-lg font-bold text-slate-900">{totalKeluar} Dokumen</span>
-                  </div>
-                </div>
-
-                <div className="bg-white p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 shadow-xs flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                    <FileCheck className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-bold text-amber-900 block">Surat Non-TTE</span>
-                    <span className="text-lg font-bold text-amber-950">{totalNonTTE} Manual</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsLanModalOpen(true)}
-                  className="bg-white p-3.5 rounded-xl border border-emerald-200 hover:border-emerald-400 shadow-xs flex items-center gap-3 text-left transition-colors"
-                >
-                  <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <Wifi className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-500 block">Jaringan Kantor</span>
-                    <span className="text-xs font-bold text-emerald-700 block">WiFi LAN (Rp 0) &rarr;</span>
-                  </div>
-                </button>
-              </div>
-
-              {/* Filter and Search Bar */}
-              <FilterBar
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                selectedKategori={selectedKategori}
-                setSelectedKategori={setSelectedKategori}
-                filterTipeTtd={filterTipeTtd}
-                setFilterTipeTtd={setFilterTipeTtd}
-                filterBulan={filterBulan}
-                setFilterBulan={setFilterBulan}
-                onResetFilter={handleResetFilters}
-              />
-
-              {/* Items Table / Grid View */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
-                  <div className="flex items-center gap-3">
-                    <span>
-                      Menampilkan <strong>{visibleItems.length}</strong> dari <strong>{listTotal}</strong> surat terarsip
-                    </span>
-                    {searchQuery && (
-                      <span>
-                        Pencarian: <strong className="text-slate-800">"{searchQuery}"</strong>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Toggle Tabel / Kartu */}
-                  <div className="inline-flex items-center rounded-lg bg-white border border-slate-200 p-0.5 shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('table')}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                        viewMode === 'table'
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <Table2 className="w-3.5 h-3.5" />
-                      <span>Tabel</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('grid')}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                        viewMode === 'grid'
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <LayoutGrid className="w-3.5 h-3.5" />
-                      <span>Kartu</span>
-                    </button>
-                  </div>
-                </div>
-
-                {listPanel === 'loading' ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-                    <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
-                    <p className="text-sm font-semibold text-slate-700">Memuat surat masuk...</p>
-                    <p className="text-xs text-slate-400">Mohon tunggu sebentar.</p>
-                  </div>
-                ) : listPanel === 'error' ? (
-                  <div className="bg-white rounded-2xl border border-rose-200 p-10 text-center space-y-3">
-                    <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
-                    <h3 className="text-sm font-bold text-slate-800">{masukError}</h3>
-                    <p className="text-xs text-slate-500">Periksa koneksi ke server kantor lalu coba lagi.</p>
-                    <button
-                      onClick={() => setRefreshTick(t => t + 1)}
-                      className="px-4 py-2 bg-blue-50 text-blue-600 font-semibold text-xs rounded-lg hover:bg-blue-100 transition-colors"
-                    >
-                      Coba lagi
-                    </button>
-                  </div>
-                ) : visibleItems.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-                    <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                      <FolderSearch className="w-6 h-6" />
+              {activeView === 'analytics' ? (
+                <AnalyticsView items={[...masukItems, ...keluarItems]} />
+              ) : activeView === 'users' && user.role === 'admin' ? (
+                <UserManagementView
+                  currentUserId={user.id}
+                  onSessionExpired={handleSessionExpired}
+                />
+              ) : activeView === 'dashboard' && user.role === 'pimpinan' ? (
+                <DashboardPimpinan
+                  onNavigate={(tab) => {
+                    setActiveTab(tab);
+                    setActiveView('surat');
+                  }}
+                  onSessionExpired={handleSessionExpired}
+                />
+              ) : activeView === 'audit' && user.role === 'admin' ? (
+                <AuditLogView onSessionExpired={handleSessionExpired} />
+              ) : (
+                <>
+                  {/* Quick Stat Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <Inbox className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-medium text-slate-500 block">Surat Masuk</span>
+                        <span className="text-lg font-bold text-slate-900">{totalMasuk} Dokumen</span>
+                      </div>
                     </div>
-                    <h3 className="text-sm font-bold text-slate-800">
-                      Tidak ada surat yang sesuai dengan kriteria pencarian
-                    </h3>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      Coba gunakan kata kunci umum atau periksa filter yang aktif.
-                    </p>
+
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <Send className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-medium text-slate-500 block">Surat Keluar</span>
+                        <span className="text-lg font-bold text-slate-900">{totalKeluar} Dokumen</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 shadow-xs flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                        <FileCheck className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-amber-900 block">Surat Non-TTE</span>
+                        <span className="text-lg font-bold text-amber-950">{totalNonTTE} Manual</span>
+                      </div>
+                    </div>
+
                     <button
-                      onClick={handleResetFilters}
-                      className="px-4 py-2 bg-blue-50 text-blue-600 font-semibold text-xs rounded-lg hover:bg-blue-100 transition-colors"
+                      type="button"
+                      onClick={() => setIsLanModalOpen(true)}
+                      className="bg-white p-3.5 rounded-xl border border-emerald-200 hover:border-emerald-400 shadow-xs flex items-center gap-3 text-left transition-colors"
                     >
-                      Reset Semua Filter
+                      <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <Wifi className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-medium text-slate-500 block">Jaringan Kantor</span>
+                        <span className="text-xs font-bold text-emerald-700 block">WiFi LAN (Rp 0) &rarr;</span>
+                      </div>
                     </button>
                   </div>
-                ) : viewMode === 'table' ? (
-                  <SuratTable
-                    items={visibleItems}
-                    onSelect={handleSelectDetail}
-                    onPreviewLampiran={(selected) => {
-                      if (selected.lampiran && selected.lampiran.length > 0) {
-                        openPreviewAttachment(
-                          selected.lampiran[0].url,
-                          selected.lampiran[0].namaFile
-                        );
-                      }
-                    }}
+
+                  {/* Filter and Search Bar */}
+                  <FilterBar
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    selectedKategori={selectedKategori}
+                    setSelectedKategori={setSelectedKategori}
+                    filterTipeTtd={filterTipeTtd}
+                    setFilterTipeTtd={setFilterTipeTtd}
+                    filterBulan={filterBulan}
+                    setFilterBulan={setFilterBulan}
+                    onResetFilter={handleResetFilters}
                   />
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {visibleItems.map((item) => (
-                      <SuratCard
-                        key={`${item.jenis}-${item.id}`}
-                        item={item}
+
+                  {/* Items Table / Grid View */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+                      <div className="flex items-center gap-3">
+                        <span>
+                          Menampilkan <strong>{visibleItems.length}</strong> dari <strong>{listTotal}</strong> surat terarsip
+                        </span>
+                        {searchQuery && (
+                          <span>
+                            Pencarian: <strong className="text-slate-800">"{searchQuery}"</strong>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="inline-flex items-center rounded-lg bg-white border border-slate-200 p-0.5 shadow-2xs">
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('table')}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                            viewMode === 'table'
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Table2 className="w-3.5 h-3.5" />
+                          <span>Tabel</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('grid')}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                            viewMode === 'grid'
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <LayoutGrid className="w-3.5 h-3.5" />
+                          <span>Kartu</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {listPanel === 'loading' ? (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+                        <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
+                        <p className="text-sm font-semibold text-slate-700">Memuat surat...</p>
+                        <p className="text-xs text-slate-400">Mohon tunggu sebentar.</p>
+                      </div>
+                    ) : listPanel === 'error' ? (
+                      <div className="bg-white rounded-2xl border border-rose-200 p-10 text-center space-y-3">
+                        <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
+                        <h3 className="text-sm font-bold text-slate-800">{listError}</h3>
+                        <p className="text-xs text-slate-500">{hintGagalDaftar(listErrorKind)}</p>
+                        <button
+                          onClick={() => setRefreshTick(t => t + 1)}
+                          className="px-4 py-2 bg-blue-50 text-blue-600 font-semibold text-xs rounded-lg hover:bg-blue-100 transition-colors"
+                        >
+                          Coba lagi
+                        </button>
+                      </div>
+                    ) : visibleItems.length === 0 ? (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+                        <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                          <FolderSearch className="w-6 h-6" />
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-800">
+                          Tidak ada surat yang sesuai dengan kriteria pencarian
+                        </h3>
+                        <p className="text-xs text-slate-500 max-w-md mx-auto">
+                          Coba gunakan kata kunci umum atau periksa filter yang aktif.
+                        </p>
+                        <button
+                          onClick={handleResetFilters}
+                          className="px-4 py-2 bg-blue-50 text-blue-600 font-semibold text-xs rounded-lg hover:bg-blue-100 transition-colors"
+                        >
+                          Reset Semua Filter
+                        </button>
+                      </div>
+                    ) : viewMode === 'table' ? (
+                      <SuratTable
+                        items={visibleItems}
                         onSelect={handleSelectDetail}
                         onPreviewLampiran={(selected) => {
                           if (selected.lampiran && selected.lampiran.length > 0) {
@@ -822,37 +1180,55 @@ export default function App() {
                           }
                         }}
                       />
-                    ))}
-                  </div>
-                )}
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {visibleItems.map((item) => (
+                          <SuratCard
+                            key={`${item.jenis}-${item.id}`}
+                            item={item}
+                            onSelect={handleSelectDetail}
+                            onPreviewLampiran={(selected) => {
+                              if (selected.lampiran && selected.lampiran.length > 0) {
+                                openPreviewAttachment(
+                                  selected.lampiran[0].url,
+                                  selected.lampiran[0].namaFile
+                                );
+                              }
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
 
-                {/* Pagination server-side */}
-                {listPanel === 'ready' && pagination.total > 0 && (
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs">
-                    <span className="text-slate-500">
-                      Halaman <strong className="text-slate-800">{page}</strong> dari{' '}
-                      <strong>{pagination.totalPages}</strong> — total{' '}
-                      <strong>{pagination.total}</strong> surat masuk
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setPage(p => Math.max(1, p - 1))}
-                        disabled={isListLoading || page <= 1}
-                        className="px-3 py-1.5 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        Sebelumnya
-                      </button>
-                      <button
-                        onClick={() => setPage(p => p + 1)}
-                        disabled={isListLoading || page >= pagination.totalPages}
-                        className="px-3 py-1.5 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        Selanjutnya
-                      </button>
-                    </div>
+                    {/* Pagination server-side */}
+                    {listPanel === 'ready' && listPagination.total > 0 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs">
+                        <span className="text-slate-500">
+                          Halaman <strong className="text-slate-800">{listPage}</strong> dari{' '}
+                          <strong>{listPagination.totalPages}</strong> — total{' '}
+                          <strong>{listPagination.total}</strong> {listPageLabel}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setListPage(p => Math.max(1, p - 1))}
+                            disabled={isListLoading || listPage <= 1}
+                            className="px-3 py-1.5 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Sebelumnya
+                          </button>
+                          <button
+                            onClick={() => setListPage(p => p + 1)}
+                            disabled={isListLoading || listPage >= listPagination.totalPages}
+                            className="px-3 py-1.5 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Selanjutnya
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                </>
+              )}
             </main>
 
             <footer className="bg-white border-t border-slate-200 py-3.5 mt-8 text-xs text-slate-500">
@@ -864,14 +1240,6 @@ export default function App() {
           </div>
 
           {/* Modals */}
-          <ModalTambahSurat
-            isOpen={isTambahModalOpen}
-            onClose={() => setIsTambahModalOpen(false)}
-            defaultJenis={defaultJenisTambah}
-            items={[...masukItems, ...items]}
-            onSave={handleSaveSurat}
-          />
-
           <ModalDetailSurat
             item={selectedDetailItem}
             isLoading={detailLoading}
@@ -881,6 +1249,22 @@ export default function App() {
             onAddDisposisi={handleAddDisposisi}
             onPreviewLampiranUrl={(url, title) => openPreviewAttachment(url, title)}
             canManageLampiran={canWrite}
+            canManageSurat={canWrite}
+            onEditSurat={handleOpenEditSurat}
+            onDeleteSurat={handleHapusSurat}
+          />
+
+          <ModalTambahSurat
+            isOpen={isTambahModalOpen || editingItem !== null}
+            onClose={() => {
+              setIsTambahModalOpen(false);
+              setEditingItem(null);
+            }}
+            defaultJenis={defaultJenisTambah}
+            items={[...masukItems, ...keluarItems]}
+            onSave={handleSaveSurat}
+            editItem={editingItem}
+            onUbah={handleUbahSurat}
           />
 
           <RancanganCapstoneModal
