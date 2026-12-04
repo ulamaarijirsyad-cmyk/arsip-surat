@@ -11,10 +11,12 @@ import {
   Image as ImageIcon,
   AlertCircle,
   HelpCircle,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { JenisSurat, KategoriSurat, SuratItem, TipeTandaTangan, LampiranDokumen } from '../types';
 import { formatUkuranFile, validasiFileLampiran } from '../lib/documents';
+import { extractSuratMetadataFromFile } from '../lib/ocrHelper';
 
 interface ModalTambahSuratProps {
   isOpen: boolean;
@@ -84,6 +86,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   const [lampiranList, setLampiranList] = useState<LampiranDokumen[]>([]);
   // Pesan validasi awal pemilihan file (tipe/ukuran) — server tetap final.
   const [fileError, setFileError] = useState('');
+  const [ocrNotice, setOcrNotice] = useState('');
 
   // Status penyimpanan (mencegah double-submit & menampilkan error API).
   const [isSaving, setIsSaving] = useState(false);
@@ -92,7 +95,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   // sehingga klik ganda dalam satu task JS yang sama diblokir oleh ref ini.
   const savingRef = useRef(false);
 
-  const isEditMode = editItem !== null;
+  const isEditMode = Boolean(editItem);
 
   // Jenis yang dibuka pada bukaan SEBELUMNYA — untuk membedakan placeholder
   // yang perlu disamakan dengan jenis baru vs draft ketikan pengguna.
@@ -163,7 +166,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
 
   if (!isOpen) return null;
 
-  const handleFileDrop = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileDrop = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // izinkan memilih file yang sama lagi
     if (!file) return;
@@ -188,6 +191,17 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
       file
     };
     setLampiranList([...lampiranList, newAtt]);
+    try {
+      const extracted = await extractSuratMetadataFromFile(file);
+      if (extracted.nomorSurat && !nomorSurat) setNomorSurat(extracted.nomorSurat);
+      if (extracted.tanggalSurat) setTanggalSurat(extracted.tanggalSurat);
+      if (extracted.perihal && !perihal) setPerihal(extracted.perihal);
+      if (extracted.asalPengirim && !asalPengirim) setAsalPengirim(extracted.asalPengirim);
+      if (extracted.ringkasan && !ringkasanIsi) setRingkasanIsi(extracted.ringkasan);
+      setOcrNotice(extracted.note);
+    } catch {
+      setOcrNotice('');
+    }
   };
 
   /**
@@ -197,6 +211,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   const handleClose = () => {
     setLampiranList([]);
     setFileError('');
+    setOcrNotice('');
     onClose();
   };
 
@@ -306,6 +321,12 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
         </div>
 
         {/* Form Body */}
+        {ocrNotice && (
+          <div className="mx-6 mt-4 px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-[11px] flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 shrink-0 text-indigo-600" />
+            <span>{ocrNotice}</span>
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs text-slate-700">
           
           {/* Switch Jenis Surat (tidak ditampilkan saat mode Ubah —
