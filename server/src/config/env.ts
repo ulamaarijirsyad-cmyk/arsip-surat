@@ -75,6 +75,13 @@ export const config = {
   // 'true' bila aplikasi diakses via HTTPS (cloud). 'false' untuk LAN HTTP.
   cookieSecure: getEnv('COOKIE_SECURE', 'false') === 'true',
 
+  // 'true' bila backend berjalan di belakang reverse proxy tepercaya
+  // (Railway/nginx). Express lalu percaya 1 hop X-Forwarded-For sehingga
+  // req.ip = IP klien asli — rate limit login per-IP dan kolom ip_address
+  // pada audit_logs akurat. Tanpa ini (di belakang proxy) SEMUA permintaan
+  // memakai IP proxy yang sama: satu kuota rate limit global + IP audit sama.
+  trustProxy: getEnv('TRUST_PROXY', 'false') === 'true',
+
   // 'true' = mount endpoint test RBAC (/api/_test/rbac/*) untuk pengujian
   // Phase 2C-3. Default 'false' — JANGAN diaktifkan di produksi.
   rbacTestRoutes: getEnv('RBAC_TEST_ROUTES', 'false') === 'true',

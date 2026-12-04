@@ -1,8 +1,11 @@
 /**
- * API Layer Lampiran Dokumen (Phase 2E-3) — klien resmi endpoint backend:
+ * API Layer Lampiran Dokumen (Phase 2E-3, diperluas Phase 2F-1 untuk
+ * surat keluar) — klien resmi endpoint backend:
  *
  *   GET    /api/surat-masuk/:id/documents   → { data: LampiranDokumenApi[] }
  *   POST   /api/surat-masuk/:id/documents   → { data: LampiranDokumenApi }   (multipart, field `file`)
+ *   GET    /api/surat-keluar/:id/documents  → { data: LampiranDokumenApi[] }
+ *   POST   /api/surat-keluar/:id/documents  → { data: LampiranDokumenApi }   (multipart, field `file`)
  *   GET    /api/documents/:id/content       → byte file (pratinjau)
  *   GET    /api/documents/:id/download      → byte file (unduhan)
  *   DELETE /api/documents/:id               → { status, message }            (soft delete)
@@ -98,18 +101,30 @@ function errDokumen(err: unknown): unknown {
   return err;
 }
 
-/** GET daftar lampiran surat masuk. 404 = surat tidak ada/terhapus. */
-export async function fetchDaftarLampiran(suratMasukId: string | number): Promise<LampiranDokumenApi[]> {
-  const res = await apiFetch<{ data?: LampiranDokumenApi[] }>(`/surat-masuk/${suratMasukId}/documents`);
+/** Path induk lampiran per jenis surat (diverifikasi dari routes/documents.ts). */
+function pathDaftarDokumen(suratId: string | number, jenis: 'masuk' | 'keluar'): string {
+  return jenis === 'keluar' ? `/surat-keluar/${suratId}/documents` : `/surat-masuk/${suratId}/documents`;
+}
+
+/** GET daftar lampiran surat (masuk/keluar). 404 = surat tidak ada/terhapus. */
+export async function fetchDaftarLampiran(
+  suratId: string | number,
+  jenis: 'masuk' | 'keluar' = 'masuk',
+): Promise<LampiranDokumenApi[]> {
+  const res = await apiFetch<{ data?: LampiranDokumenApi[] }>(pathDaftarDokumen(suratId, jenis));
   return Array.isArray(res.data) ? res.data : [];
 }
 
-/** POST satu file (FormData field `file`) ke surat masuk yang SUDAH ada ID-nya. */
-export async function uploadLampiran(suratMasukId: string | number, file: File): Promise<LampiranDokumenApi> {
+/** POST satu file (FormData field `file`) ke surat (masuk/keluar) yang SUDAH ada ID-nya. */
+export async function uploadLampiran(
+  suratId: string | number,
+  file: File,
+  jenis: 'masuk' | 'keluar' = 'masuk',
+): Promise<LampiranDokumenApi> {
   const formData = new FormData();
   formData.append('file', file, file.name);
   const res = await apiFormDataFetch<{ data?: LampiranDokumenApi }>(
-    `/surat-masuk/${suratMasukId}/documents`,
+    pathDaftarDokumen(suratId, jenis),
     formData,
   );
   if (!res.data) {

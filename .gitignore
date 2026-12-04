@@ -12,3 +12,8 @@ coverage/
 # TIDAK terpengaruh karena pola di-anchoring ke root.
 /storage/
 /storage-local/
+
+# Artefak tooling: link proyek lokal hasil `vercel` CLI (berisi ID proyek/
+# org milik akun pengembang — bukan untuk repo) dan cache TypeScript.
+.vercel/
+*.tsbuildinfo

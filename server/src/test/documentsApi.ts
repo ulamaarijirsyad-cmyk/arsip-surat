@@ -1,3 +1,4 @@
+import { requireTestDatabase } from './testDbGuard';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
@@ -21,9 +22,9 @@ import { closePool, getPool } from '../db/pool';
  *   - signature tidak valid → 400; ekstensi beda dengan isi → 400
  *   - file kosong → 400; file > 5 MB → 413
  *   - field salah / tanpa file → 400; kegagalan tidak meninggalkan file yatim
- *   - autentikasi 401 (tanpa login), otorisasi 403 (pimpinan tak boleh
- *     upload/hapus), dan akses lintas surat (list terpisah, surat terhapus
- *     → semua akses lampirannya 404)
+ *   - autentikasi 401 (tanpa login), otorisasi 403 (pimpinan & petugas
+ *     tak boleh upload/hapus — 2H-6), dan akses lintas surat (list terpisah,
+ *     surat terhapus → semua akses lampirannya 404)
  *   - respons tidak membocorkan path penyimpanan/stored_filename
  *
  * Fixture: user petugas/pimpinan (+ admin bila tanpa password env) dibuat
@@ -261,6 +262,7 @@ async function createSurat(cookie: string, nomor: string): Promise<number> {
 // ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
+  requireTestDatabase(); // 4A: tolak berjalan tanpa DATABASE_URL uji eksplisit
   const health = await callApi('/api/health');
   check('server aktif: GET /api/health = 200', health.status === 200, `status=${health.status}`);
   if (health.status !== 200) {
@@ -468,13 +470,24 @@ async function main(): Promise<void> {
     check('F3. pimpinan daftar/preview/download = 200', pList.status === 200 && dataList(pList.body).length === 3);
 
     const upPetugas = await uploadFile(cPetugas, idA, `${PREFIX}petugas.pdf`, pdfBytes('petugas'));
-    check('F4. petugas upload = 201', upPetugas.status === 201, `status=${upPetugas.status}`);
-    check('F4. uploaded_by = petugas (dari session)', Number(dataRow(upPetugas.body).uploaded_by) === petugasId);
-    const idDocPetugas = Number(dataRow(upPetugas.body).id);
+    check('F4. petugas upload = 403 (2H-6: tulis hanya admin)', upPetugas.status === 403 && upPetugas.raw.includes(SAFE_403), `status=${upPetugas.status}`);
+    const listNoPetugas = await callApi(`/api/surat-masuk/${idA}/documents`, { cookie: cAdmin });
+    check('F4. penolakan petugas tidak menulis (daftar tetap 3)', dataList(listNoPetugas.body).length === 3, `n=${dataList(listNoPetugas.body).length}`);
+
+    // Dokumen uji penghapusan diunggah admin (alur G tetap terjaga).
+    const upHapus = await uploadFile(cAdmin, idA, `${PREFIX}uji-hapus.pdf`, pdfBytes('uji-hapus'));
+    check('F4. admin upload dokumen uji G = 201', upHapus.status === 201, `status=${upHapus.status}`);
+    check('F4. uploaded_by = admin (dari session)', Number(dataRow(upHapus.body).uploaded_by) === adminId);
+    const idDocPetugas = Number(dataRow(upHapus.body).id);
 
     // ---- G. Penghapusan (soft delete, file dipertahankan) ----
-    const del1 = await callApi(`/api/documents/${idDocPetugas}`, { method: 'DELETE', cookie: cPetugas });
-    check('G1. petugas DELETE = 200', del1.status === 200 && del1.raw.includes('berhasil dihapus'), `status=${del1.status}`);
+    const delPetugas = await callApi(`/api/documents/${idDocPetugas}`, { method: 'DELETE', cookie: cPetugas });
+    check('G1. petugas DELETE = 403 (2H-6: tulis hanya admin)', delPetugas.status === 403 && delPetugas.raw.includes(SAFE_403), `status=${delPetugas.status}`);
+    const stillAfterDeny = await callApi(`/api/documents/${idDocPetugas}/content`, { cookie: cAdmin });
+    check('G1. dokumen tetap bisa diakses setelah 403 petugas', stillAfterDeny.status === 200, `status=${stillAfterDeny.status}`);
+
+    const del1 = await callApi(`/api/documents/${idDocPetugas}`, { method: 'DELETE', cookie: cAdmin });
+    check('G1. admin DELETE = 200', del1.status === 200 && del1.raw.includes('berhasil dihapus'), `status=${del1.status}`);
 
     const afterDelContent = await callApi(`/api/documents/${idDocPetugas}/content`, { cookie: cAdmin });
     const afterDelDownload = await callApi(`/api/documents/${idDocPetugas}/download`, { cookie: cAdmin });
@@ -494,7 +507,7 @@ async function main(): Promise<void> {
       check('G3. file fisik DIPERTAHANKAN setelah soft delete', existsSync(path.join(STORAGE_DIR, softRow.rows[0].stored_filename)));
     }
 
-    const del2 = await callApi(`/api/documents/${idDocPetugas}`, { method: 'DELETE', cookie: cPetugas });
+    const del2 = await callApi(`/api/documents/${idDocPetugas}`, { method: 'DELETE', cookie: cAdmin });
     check('G4. DELETE dua kali = 404 (idempoten dari sudut client)', del2.status === 404, `status=${del2.status}`);
 
     const delMissing = await callApi('/api/documents/99999999', { method: 'DELETE', cookie: cAdmin });
@@ -521,7 +534,7 @@ async function main(): Promise<void> {
       `del=${delSuratC.status}, upload=${upDeletedSurat.status}, list=${listDeletedSurat.status}`,
     );
     const filesAfterH = listStorageFiles().length;
-    // Sejak pengukuran terakhir hanya bertambah 1 file (upload petugas F4).
+    // Sejak pengukuran terakhir hanya bertambah 1 file (upload dokumen uji G, F4).
     // Bila H1/H2 meninggalkan file, jumlahnya akan > 4.
     check('H2. upload ke surat tidak ada/terhapus tidak meninggalkan file', filesAfterH === filesAfterFailures + 1, `sebelum-h=${filesAfterFailures}, sesudah-h=${filesAfterH}`);
 
@@ -588,7 +601,10 @@ async function main(): Promise<void> {
   check('DB akhir: jumlah users kembali seperti awal', Number(usersN.rows[0]?.n) === usersAtStart, `awal=${usersAtStart}, akhir=${usersN.rows[0]?.n}`);
   check('DB akhir: roles = 3', Number(rolesN.rows[0]?.n) === 3, `roles=${rolesN.rows[0]?.n}`);
   check('DB akhir: tidak ada baris surat/dokumen test tersisa', Number(testSurat.rows[0]?.n) === 0 && Number(testDocs.rows[0]?.n) === 0, `surat=${testSurat.rows[0]?.n}, dokumen=${testDocs.rows[0]?.n}`);
-  check('DB akhir: migration tetap 3 (001/002/003) — tidak ada migrasi baru', Number(migrations.rows[0]?.n) === 3, `migrations=${migrations.rows[0]?.n}`);
+  // Minimal 6 = 001..006 terpasang. Runner migrasi memproses file urut nama
+  // dan BERHENTI pada file gagal, sehingga jumlah >= 6 menjamin 006 ikut
+  // terpasang. Tidak memakai === N agar tidak pecah lagi tiap migrasi baru.
+  check('DB akhir: migration >= 6 (001-006 terpasang)', Number(migrations.rows[0]?.n) >= 6, `migrations=${migrations.rows[0]?.n}`);
   console.log(`(info) total dokumen di DB sekarang: ${docsN.rows[0]?.n}`);
 
   console.log(`\nRingkasan: ${passed} PASS, ${failed} FAIL`);

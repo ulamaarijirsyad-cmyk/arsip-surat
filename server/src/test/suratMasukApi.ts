@@ -1,3 +1,4 @@
+import { requireTestDatabase } from './testDbGuard';
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from '../auth/password';
 import { closePool, getPool } from '../db/pool';
@@ -19,7 +20,7 @@ import { closePool, getPool } from '../db/pool';
  *   8    GET setelah delete → 404
  *   9    field wajib kosong → 400
  *   10   tanggal_diterima < tanggal_surat → 400
- *   11   petugas: GET 200, POST 201, PUT 200, DELETE 200
+ *   11   petugas: GET 200, POST/PUT/DELETE 403 (2H-6: tulis hanya admin)
  *   12   pimpinan: GET 200, POST/PUT/DELETE 403
  *   13   created_by selalu dari session (bukan body)
  *   14   baris terhapus tidak muncul di list
@@ -158,6 +159,7 @@ async function createFixtureUser(
 }
 
 async function main(): Promise<void> {
+  requireTestDatabase(); // 4A: tolak berjalan tanpa DATABASE_URL uji eksplisit
   const health = await callApi('/api/health');
   check('server aktif: GET /api/health = 200', health.status === 200, `status=${health.status}`);
   if (health.status !== 200) {
@@ -431,7 +433,7 @@ async function main(): Promise<void> {
     const fLongQ = await callApi(`/api/surat-masuk?q=${'x'.repeat(300)}`, { cookie: cAdmin });
     check('q terlalu panjang = 400', fLongQ.status === 400, `status=${fLongQ.status}`);
 
-    // ==== E. Role petugas (#11, #13) ====
+    // ==== E. Role petugas (#11 — 2H-6: petugas read-only) ====
     const pGet = await callApi('/api/surat-masuk', { cookie: cPetugas });
     check('11. petugas GET list = 200', pGet.status === 200, `status=${pGet.status}`);
 
@@ -440,23 +442,27 @@ async function main(): Promise<void> {
       cookie: cPetugas,
       payload: sampleSurat(`${PREFIX}P001`, { created_by: 888888 }),
     });
-    check('11. petugas POST = 201', pPost.status === 201, `status=${pPost.status}`);
-    const createdP = dataRow(pPost.body);
-    check('13. created_by petugas = session (bukan 888888)', Number(createdP.created_by) === petugasId, `created_by=${String(createdP.created_by)}`);
-    const idP = Number(createdP.id);
+    check('11. petugas POST = 403 (2H-6: tulis hanya admin)', pPost.status === 403, `status=${pPost.status}`);
+    check('11. pesan 403 petugas persis & aman', pPost.raw.includes(SAFE_403) && !/SELECT|role_id|pg_/i.test(pPost.raw));
+    const pPostCount = await pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM surat_masuk WHERE nomor_surat = $1',
+      [`${PREFIX}P001`],
+    );
+    check('13. petugas POST ditolak sebelum menulis (created_by body tak terpakai)', Number(pPostCount.rows[0]?.n) === 0, `rows=${pPostCount.rows[0]?.n}`);
 
-    const pPut = await callApi(`/api/surat-masuk/${idP}`, {
+    const idPE = pgIds[0] ?? 0;
+    const pPut = await callApi(`/api/surat-masuk/${idPE}`, {
       method: 'PUT',
       cookie: cPetugas,
-      payload: sampleSurat(`${PREFIX}P001`, { perihal: 'Perihal diubah petugas' }),
+      payload: sampleSurat(`${PREFIX}PG1`, { perihal: 'Perihal diubah petugas' }),
     });
-    check('11. petugas PUT = 200', pPut.status === 200 && dataRow(pPut.body).perihal === 'Perihal diubah petugas', `status=${pPut.status}`);
+    check('11. petugas PUT = 403 (2H-6)', pPut.status === 403, `status=${pPut.status}`);
 
-    const pDelete = await callApi(`/api/surat-masuk/${idP}`, { method: 'DELETE', cookie: cPetugas });
-    check('11. petugas DELETE = 200', pDelete.status === 200, `status=${pDelete.status}`);
+    const pDelete = await callApi(`/api/surat-masuk/${idPE}`, { method: 'DELETE', cookie: cPetugas });
+    check('11. petugas DELETE = 403 (2H-6)', pDelete.status === 403, `status=${pDelete.status}`);
 
-    const pGetDeleted = await callApi(`/api/surat-masuk/${idP}`, { cookie: cPetugas });
-    check('11. petugas GET setelah delete = 404', pGetDeleted.status === 404, `status=${pGetDeleted.status}`);
+    const pGetStill = await callApi(`/api/surat-masuk/${idPE}`, { cookie: cPetugas });
+    check('11. petugas GET setelah percobaan delete = 200 (data utuh)', pGetStill.status === 200, `status=${pGetStill.status}`);
 
     // ==== F. Role pimpinan (#12) ====
     const mGet = await callApi('/api/surat-masuk', { cookie: cPimpinan });
@@ -532,10 +538,15 @@ async function main(): Promise<void> {
   const sessionsN = await pool.query<{ n: string }>('SELECT count(*)::int AS n FROM session');
   const suratN = await pool.query<{ n: string }>('SELECT count(*)::int AS n FROM surat_masuk');
 
-  check('DB akhir: users = 1 (hanya admin)', Number(usersN.rows[0]?.n) === 1, `users=${usersN.rows[0]?.n}`);
+  // Admin di sini juga fixture sementara (bila RBAC_ADMIN_PASSWORD kosong) dan ikut
+  // dihapus pada blok finally, sehingga hasil yang benar adalah 0 user tersisa.
+  check('DB akhir: users = 0 (semua user fixture sudah dihapus)', Number(usersN.rows[0]?.n) === 0, `users=${usersN.rows[0]?.n}`);
   check('DB akhir: roles = 3', Number(rolesN.rows[0]?.n) === 3, `roles=${rolesN.rows[0]?.n}`);
   check('DB akhir: tidak ada baris test tersisa', Number(testRows.rows[0]?.n) === 0, `sisa=${testRows.rows[0]?.n}`);
-  check('DB akhir: migration tetap 3 (001/002/003)', Number(migrations.rows[0]?.n) === 3, `migrations=${migrations.rows[0]?.n}`);
+  // Minimal 6 = 001..006 terpasang. Runner migrasi memproses file urut nama
+  // dan BERHENTI pada file gagal, sehingga jumlah >= 6 menjamin 006 ikut
+  // terpasang. Tidak memakai === N agar tidak pecah lagi tiap migrasi baru.
+  check('DB akhir: migration >= 6 (001-006 terpasang)', Number(migrations.rows[0]?.n) >= 6, `migrations=${migrations.rows[0]?.n}`);
   console.log(`(info) total surat_masuk sekarang: ${suratN.rows[0]?.n}, session aktif: ${sessionsN.rows[0]?.n}`);
 
   console.log(`\nRingkasan: ${passed} PASS, ${failed} FAIL`);

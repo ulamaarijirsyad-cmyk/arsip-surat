@@ -7,18 +7,25 @@ import { DatabaseNotConfiguredError, closePool, getPool } from '../db/pool';
 import { createCliPrompter } from './prompt';
 
 /**
- * PHASE 2C-2 — Bootstrap admin pertama (CLI lokal).
+ * PHASE 2C-2 — Bootstrap pengguna awal (CLI lokal).
  *
- * Jalankan: npm run user:create-admin
+ * Jalankan:
+ *   npm run user:create                      # ditanya role (kosong = admin)
+ *   npm run user:create -- --role=admin      # admin, tanpa prompt role
+ *   npm run user:create -- --role=pimpinan   # Pemimpin (akses baca)
+ *   npm run user:create-admin                # alias lama → sama dengan user:create
  *
  * Prinsip:
  * - BUKAN endpoint HTTP, BUKAN dijalankan saat server start.
+ * - INSERT-SATUAN: akun yang sudah ada TIDAK PERNAH diubah, diganti
+ *   role-nya, maupun dihapus — ada cek duplikat + UNIQUE constraint.
  * - Password hanya diminta interaktif (input hidden), tidak pernah
  *   ditulis ke source code, log, maupun output CLI.
  * - Hash bcrypt memakai utility Phase 2C-1 (hashPassword) — tanpa
  *   implementasi hashing kedua.
- * - Role diambil dari tabel roles berdasarkan NAME ('admin'),
- *   TIDAK hardcode ID.
+ * - Role divalidasi dua lapis: whitelist CLI (admin | pimpinan) DAN
+ *   lookup ke tabel roles berdasarkan NAME, TIDAK hardcode ID.
+ *   ('petugas' sengaja tidak dapat dibuat — role legacy read-only.)
  * - Proses INSERT dibungkus transaksi (BEGIN/COMMIT/ROLLBACK).
  * - Semua query memakai parameterized query.
  */
@@ -29,8 +36,36 @@ class CliError extends Error {}
 /** Format username yang aman & sederhana (sesuai kolom varchar(50)). */
 const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,50}$/;
 
-/** Nama role dicari dari database — jangan pernah hardcode ID. */
-const ADMIN_ROLE_NAME = 'admin';
+/**
+ * Role yang BOLEH dibuat CLI ini (kebijakan akses 2H-6/2H-7):
+ * admin (operasional penuh) dan pimpinan (akses baca). 'petugas' sengaja
+ * TIDAK dicantumkan — role legacy read-only, bukan hasil pembuatan baru.
+ */
+const CLI_ROLE_CHOICES = ['admin', 'pimpinan'] as const;
+type CliRoleName = (typeof CLI_ROLE_CHOICES)[number];
+
+/**
+ * Baca role dari argumen `--role=X` atau `--role X`.
+ * Mengembalikan null bila tidak ada argumen role (→ ditanya interaktif,
+ * default 'admin' — kompatibilitas mundur `user:create-admin` lama).
+ * Nilai di luar whitelist langsung menggagalkan proses SEBELUM ada
+ * prompt/pertanyaan lain (fail-fast, pesan aman tanpa detail database).
+ */
+function parseRoleArgv(argv: readonly string[]): CliRoleName | null {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (typeof arg !== 'string') continue;
+    const inline = arg.startsWith('--role=') ? arg.slice('--role='.length) : null;
+    const value = inline ?? (arg === '--role' ? argv[i + 1] : undefined);
+    if (value === undefined) continue;
+    const normalized = value.trim().toLowerCase();
+    if (!(CLI_ROLE_CHOICES as readonly string[]).includes(normalized)) {
+      fail(`Role "${value}" tidak didukung. Pilihan: ${CLI_ROLE_CHOICES.join(', ')}.`);
+    }
+    return normalized as CliRoleName;
+  }
+  return null;
+}
 
 const MAX_FULL_NAME_LENGTH = 150;
 
@@ -53,8 +88,14 @@ async function main(): Promise<void> {
   const prompter = createCliPrompter();
 
   try {
-    console.log('=== SI-ARSIP — Buat Admin ===');
+    console.log('=== SI-ARSIP — Buat Pengguna ===');
     console.log('Password hanya diproses sebagai hash bcrypt dan tidak ditampilkan.\n');
+
+    // Role dari argumen (--role) → tanpa prompt; tanpa argumen → ditanya
+    // di AKHIR urutan (setelah password) agar pipeline lama yang hanya
+    // mengirim 4 baris (user/nama/pass/konfirmasi) tetap sah: EOF pada
+    // prompt role = kosong = default 'admin'.
+    const roleFromArgv = parseRoleArgv(process.argv.slice(2));
 
     // ---- 1. Username ----
     const username = (await prompter.ask('Username: ')).trim();
@@ -88,23 +129,43 @@ async function main(): Promise<void> {
       fail('Konfirmasi password tidak sama dengan password.');
     }
 
+    // ---- 5. Role pengguna (validasi ganda: whitelist CLI + lookup DB) ----
+    let roleName: CliRoleName;
+    if (roleFromArgv !== null) {
+      roleName = roleFromArgv;
+      console.log(`Role (dari --role): ${roleName}`);
+    } else {
+      const rawRole = (
+        await prompter.ask(`Role [${CLI_ROLE_CHOICES.join('/')}] (kosong = admin): `)
+      )
+        .trim()
+        .toLowerCase();
+      if (rawRole === '') {
+        roleName = 'admin'; // default kompatibel dengan perilaku lama
+      } else if ((CLI_ROLE_CHOICES as readonly string[]).includes(rawRole)) {
+        roleName = rawRole as CliRoleName;
+      } else {
+        fail(`Role "${rawRole}" tidak didukung. Pilihan: ${CLI_ROLE_CHOICES.join(', ')}.`);
+      }
+    }
+
     // Hash SEBELUM transaksi: bcrypt CPU-bound, jangan menahan koneksi transaksi.
     // (memakai utility Phase 2C-1; plaintext tidak pernah dicetak/di-log)
     const passwordHash = await hashPassword(password);
 
-    // ---- 5. Transaksi: lookup role → cek duplikat → INSERT → COMMIT ----
+    // ---- 6. Transaksi: lookup role → cek duplikat → INSERT → COMMIT ----
     const client = await getPool().connect();
     try {
       await client.query('BEGIN');
 
       const roleResult = await client.query<{ id: string }>(
         'SELECT id FROM roles WHERE name = $1',
-        [ADMIN_ROLE_NAME],
+        [roleName],
       );
       const roleRow = roleResult.rows[0];
       if (!roleRow) {
         fail(
-          `Role "${ADMIN_ROLE_NAME}" tidak ditemukan di tabel roles. Proses dibatalkan, tidak ada user dibuat.`,
+          `Role "${roleName}" tidak ditemukan di tabel roles. Proses dibatalkan, tidak ada user dibuat.`,
         );
       }
 
@@ -135,13 +196,14 @@ async function main(): Promise<void> {
         fail('DATABASE_URL belum dikonfigurasi di file .env.');
       }
       throw new CliError(
-        `Gagal membuat admin (${safeErrorSummary(err)}). Tidak ada perubahan yang tersimpan.`,
+        `Gagal membuat pengguna (${safeErrorSummary(err)}). Tidak ada perubahan yang tersimpan.`,
       );
     } finally {
       client.release(); // koneksi SELALU dikembalikan ke pool
     }
 
-    console.log(`\nAdmin berhasil dibuat: username="${username}", role="${ADMIN_ROLE_NAME}".`);
+    console.log(`\nPengguna berhasil dibuat: username="${username}", role="${roleName}".`);
+    console.log('Role divalidasi dari tabel roles (lookup by name) — bukan hardcode ID.');
     console.log('Password disimpan sebagai hash bcrypt (plaintext tidak disimpan).');
     console.log('Login tersedia di POST /api/auth/login.');
   } finally {

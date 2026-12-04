@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { 
   X, 
   Upload, 
@@ -26,6 +26,16 @@ interface ModalTambahSuratProps {
    * Promise; error DILEMPAR agar pesannya tampil di modal, bukan crash).
    */
   onSave: (newItem: SuratItem) => void | Promise<void>;
+  /**
+   * Mode Ubah: Surat Masuk dari API yang dimuat ke form (null = mode tambah).
+   * Form memuat nilai tersimpan; lampiran TIDAK dikelola di sini.
+   */
+  editItem: SuratItem | null;
+  /**
+   * Kirim perubahan saat mode Ubah (PUT /api/surat-masuk/:id — full-replace,
+   * tidak membuat surat baru). Error DILEMPAR seperti onSave.
+   */
+  onUbah: (editedItem: SuratItem) => void | Promise<void>;
 }
 
 export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
@@ -33,7 +43,9 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   onClose,
   defaultJenis,
   items,
-  onSave
+  onSave,
+  editItem,
+  onUbah
 }) => {
   // Semua hook dideklarasikan SEBELUM conditional return (aturan React Hooks).
   const [jenis, setJenis] = useState<JenisSurat>(defaultJenis);
@@ -70,7 +82,6 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
 
   // Uploaded files
   const [lampiranList, setLampiranList] = useState<LampiranDokumen[]>([]);
-  const [simulatedFileName, setSimulatedFileName] = useState('');
   // Pesan validasi awal pemilihan file (tipe/ukuran) — server tetap final.
   const [fileError, setFileError] = useState('');
 
@@ -81,68 +92,100 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   // sehingga klik ganda dalam satu task JS yang sama diblokir oleh ref ini.
   const savingRef = useRef(false);
 
+  const isEditMode = editItem !== null;
+
+  // Jenis yang dibuka pada bukaan SEBELUMNYA — untuk membedakan placeholder
+  // yang perlu disamakan dengan jenis baru vs draft ketikan pengguna.
+  const lastOpenJenisRef = useRef<JenisSurat | null>(null);
+
+  /**
+   * Sinkronkan tab/jenis dengan defaultJenis SETIAP KALI modal dibuka.
+   * Penyebab bug "+ Surat Keluar": useState(defaultJenis) hanya membaca
+   * nilai saat MOUNT PERTAMA, padahal komponen ini tidak pernah unmount —
+   * perubahan defaultJenis ketika dibuka tidak pernah mengubah state jenis.
+   * Bila jenis bukaan berbeda dari bukaan sebelumnya, placeholder asal/
+   * tujuan disamakan persis seperti perilaku tombol switch tab; bila jenis
+   * sama, draft ketikan pengguna TIDAK disentuh (perilaku lama dipertahankan).
+   */
+  useEffect(() => {
+    if (!isOpen || editItem) return; // mode Ubah ditangani efek prefill di bawah
+    setJenis(defaultJenis);
+    if (lastOpenJenisRef.current !== defaultJenis) {
+      setAsalPengirim(defaultJenis === 'masuk' ? '' : 'Subbag Tata Usaha / Bapenda');
+      setTujuanSurat(defaultJenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : '');
+    }
+    lastOpenJenisRef.current = defaultJenis;
+  }, [isOpen, defaultJenis, editItem]);
+
+  /**
+   * Mode Ubah: muat nilai surat TERSIMPAN ke form setiap kali modal dibuka
+   * (deps id + isOpen — tidak dipanggil ulang saat mengetik). Mode tambah
+   * tidak disentuh (perilaku lama dipertahankan). Berlaku untuk surat masuk
+   * maupun keluar (endpoint PUT mengikuti jenis surat).
+   */
+  useEffect(() => {
+    if (!isOpen || !editItem) return;
+    setJenis(editItem.jenis);
+    if (editItem.nomorAgenda) setNomorAgenda(editItem.nomorAgenda);
+    setNomorSurat(editItem.nomorSurat);
+    setTanggalSurat(editItem.tanggalSurat);
+    setTanggalCatat(editItem.tanggalDiterimaAtauKirim);
+    // "Bagian pembuat" surat keluar tidak ada di schema API → isi default
+    // form (catatan gap, sama seperti kolom tujuan pada surat masuk).
+    setAsalPengirim(
+      editItem.jenis === 'keluar' ? 'Subbag Tata Usaha / Bapenda' : editItem.asalPengirim
+    );
+    // Tujuan masuk tidak ada di schema API → default form; tujuan keluar
+    // (tujuan_instansi) PERSISTEN → muat nilai tersimpan.
+    setTujuanSurat(
+      editItem.tujuanSurat || (editItem.jenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : '')
+    );
+    setPerihal(editItem.perihal);
+    setRingkasanIsi(editItem.ringkasanIsi);
+    setKategori(editItem.kategori);
+    setSifatSurat(
+      editItem.sifatSurat === 'Penting' || editItem.sifatSurat === 'Segera'
+        ? editItem.sifatSurat
+        : 'Biasa'
+    );
+    // Keluar: TTE & penandatangan adalah field form yang dikelola di sini.
+    setTipeTandaTangan(
+      editItem.tipeTandaTangan === 'TTE (Elektronik)' ? 'TTE (Elektronik)' : 'Manual / Basah'
+    );
+    setPenandatangan(editItem.penandatangan || 'Bpk. Rudito (Kepala Kantor)');
+    if (editItem.lokasiFisikBuku) setLokasiFisikBuku(editItem.lokasiFisikBuku);
+    setInstruksiDisposisi('');
+    setLampiranList([]); // lampiran dikelola di modal detail (bukan di sini)
+    setFileError('');
+    setSaveError('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, editItem]);
+
   if (!isOpen) return null;
-
-  const handleSimulateAddAttachment = (type: 'pdf' | 'gambar') => {
-    const filename = simulatedFileName.trim() 
-      ? simulatedFileName.trim() 
-      : type === 'pdf' 
-        ? `scan_${jenis}_${nomorAgenda.toLowerCase()}.pdf`
-        : `foto_fisik_tanda_tangan_${jenis}_${nomorAgenda.toLowerCase()}.jpg`;
-
-    const newAtt: LampiranDokumen = {
-      id: `att-${Date.now()}`,
-      namaFile: filename,
-      ukuran: type === 'pdf' ? '1.2 MB' : '2.4 MB',
-      tipe: type,
-      url: type === 'pdf'
-        ? 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?auto=format&fit=crop&w=800&q=80'
-        : 'https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=800&q=80',
-      tanggalUpload: todayStr
-    };
-
-    setLampiranList([...lampiranList, newAtt]);
-    setSimulatedFileName('');
-  };
 
   const handleFileDrop = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // izinkan memilih file yang sama lagi
     if (!file) return;
 
-    if (jenis === 'masuk') {
-      // Surat Masuk: staging berkas ASLI untuk diunggah App setelah surat
-      // tersimpan dan memiliki ID. Tanpa URL placeholder.
-      const galat = validasiFileLampiran(file);
-      if (galat) {
-        setFileError(galat);
-        return;
-      }
-      setFileError('');
-      const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
-      const newAtt: LampiranDokumen = {
-        id: `att-${Date.now()}`,
-        namaFile: file.name,
-        ukuran: formatUkuranFile(file.size),
-        tipe: isPdf ? 'pdf' : 'gambar',
-        url: '', // pratinjau menembus endpoint /content — bukan URL langsung
-        tanggalUpload: todayStr,
-        file
-      };
-      setLampiranList([...lampiranList, newAtt]);
+    // Staging berkas ASLI (masuk & keluar): validasi dulu, file disimpan di
+    // state dan diunggah App SETELAH surat tersimpan & punya ID valid.
+    // Tidak ada URL placeholder/base64 — server adalah sumber kebenaran.
+    const galat = validasiFileLampiran(file);
+    if (galat) {
+      setFileError(galat);
       return;
     }
-
-    // Surat Keluar: perilaku prototipe LAMA dipertahankan apa adanya
-    // (backend untuk surat keluar belum ada — di luar scope phase ini).
-    const isPdf = file.name.toLowerCase().endsWith('.pdf');
+    setFileError('');
+    const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
     const newAtt: LampiranDokumen = {
       id: `att-${Date.now()}`,
       namaFile: file.name,
-      ukuran: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+      ukuran: formatUkuranFile(file.size),
       tipe: isPdf ? 'pdf' : 'gambar',
-      url: 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=800&q=80',
-      tanggalUpload: todayStr
+      url: '', // pratinjau menembus endpoint /content — bukan URL langsung
+      tanggalUpload: todayStr,
+      file
     };
     setLampiranList([...lampiranList, newAtt]);
   };
@@ -178,13 +221,14 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
       perihal: perihal.trim(),
       ringkasanIsi: ringkasanIsi.trim() || perihal.trim(),
       kategori,
-      sifatSurat: jenis === 'masuk' ? sifatSurat : undefined,
+      sifatSurat,
       tipeTandaTangan: jenis === 'keluar' ? tipeTandaTangan : undefined,
       penandatangan: jenis === 'keluar' ? penandatangan : undefined,
       statusDisposisi: jenis === 'masuk' ? (instruksiDisposisi ? 'Diteruskan ke Seksi/Staf' : 'Belum Didisposisi') : undefined,
       sumberAsal: jenis === 'keluar' && tipeTandaTangan === 'Manual / Basah' ? 'Manual Bagian' : 'SRIKANDI (Disalin)',
       lokasiFisikBuku,
-      apiSource: jenis === 'masuk',
+      // Kedua jenis kini tersimpan lewat API (masuk & keluar).
+      apiSource: true,
       disposisi: jenis === 'masuk' && instruksiDisposisi ? [
         {
           id: `disp-${Date.now()}`,
@@ -195,30 +239,32 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
           sudahDibaca: false
         }
       ] : [],
-      lampiran: jenis === 'masuk'
-        // Surat Masuk: daftar berkas asli menunggu diunggah App SETELAH surat
-        // tersimpan (bukan data palsu; server adalah sumber kebenaran).
-        ? lampiranList
-        // Surat Keluar: prototipe lokal dipertahankan seperti sebelumnya.
-        : lampiranList.length > 0 ? lampiranList : [
-          {
-            id: `att-default-${Date.now()}`,
-            namaFile: `dokumen_${jenis === 'masuk' ? 'masuk' : 'keluar_manual'}_arsip.pdf`,
-            ukuran: '850 KB',
-            tipe: 'pdf',
-            url: 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?auto=format&fit=crop&w=800&q=80',
-            tanggalUpload: todayStr
-          }
-        ]
+      // Daftar berkas asli menunggu diunggah App SETELAH surat tersimpan
+      // (bukan data palsu; server adalah sumber kebenaran).
+      lampiran: lampiranList
     };
 
-    // Surat masuk: App mengirim ke API (POST /api/surat-masuk) — bila gagal,
+    // App mengirim ke API (POST saat tambah, PUT saat ubah) — bila gagal,
     // error dilempar ke sini agar ditampilkan sebagai pesan ramah di modal.
     try {
       savingRef.current = true;
       setIsSaving(true);
       setSaveError('');
-      await onSave(newItem);
+      if (isEditMode && editItem) {
+        // MODE UBAH: kirim ke PUT per jenis (surat-masuk / surat-keluar) —
+        // TIDAK membuat surat baru. Masuk: form tak punya input penandatangan
+        // → nilai tersimpan dipertahankan (PUT full-replace). Keluar: form
+        // mengelola penandatangan → pakai nilai hasil edit.
+        await onUbah({
+          ...newItem,
+          id: editItem.id,
+          jenis: editItem.jenis,
+          apiSource: true,
+          penandatangan: newItem.penandatangan ?? editItem.penandatangan
+        });
+      } else {
+        await onSave(newItem);
+      }
       handleClose();
     } catch (err) {
       setSaveError(err instanceof Error && err.message ? err.message : 'Gagal menyimpan. Silakan coba lagi.');
@@ -242,7 +288,9 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Pencatatan {jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar (Non-TTE / TTE)'}
+                {isEditMode
+                  ? `Ubah Surat ${jenis === 'masuk' ? 'Masuk' : 'Keluar'}`
+                  : `Pencatatan ${jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar (Non-TTE / TTE)'}`}
               </h2>
               <p className="text-xs text-slate-500">
                 Data disimpan langsung di pangkalan arsip lokal ruangan
@@ -260,12 +308,15 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs text-slate-700">
           
-          {/* Switch Jenis Surat */}
+          {/* Switch Jenis Surat (tidak ditampilkan saat mode Ubah —
+              perubahan jenis tidak didukung endpoint PUT) */}
+          {!isEditMode && (
           <div className="flex rounded-lg bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => {
                 setJenis('masuk');
+                lastOpenJenisRef.current = 'masuk';
                 setAsalPengirim('');
                 setTujuanSurat('Kepala Kantor (Bpk. Rudito)');
                 // Staging lampiran tidak boleh bercampur antar jenis surat.
@@ -283,6 +334,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               type="button"
               onClick={() => {
                 setJenis('keluar');
+                lastOpenJenisRef.current = 'keluar';
                 setAsalPengirim('Subbag Tata Usaha / Bapenda');
                 setTujuanSurat('');
                 setLampiranList([]);
@@ -296,6 +348,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               Surat Keluar (Non-TTE / Manual)
             </button>
           </div>
+          )}
 
           {/* Row 1: Nomor Agenda & Nomor Surat */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -513,8 +566,9 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
             </div>
           </div>
 
-          {/* Disposisi Awal (Jika Surat Masuk) */}
-          {jenis === 'masuk' && (
+          {/* Disposisi Awal (Jika Surat Masuk) — disembunyikan saat mode
+              Ubah: disposisi tidak disimpan lewat PUT /surat-masuk */}
+          {!isEditMode && jenis === 'masuk' && (
             <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl space-y-1.5">
               <label className="block font-semibold text-blue-900">
                 Catatan Disposisi Awal (Opsional)
@@ -532,7 +586,9 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
             </div>
           )}
 
-          {/* Upload Scan / Foto Berkas Section */}
+          {/* Upload Scan / Foto Berkas Section (disembunyikan saat mode
+              Ubah — lampiran dikelola terpisah di modal detail surat) */}
+          {!isEditMode && (
           <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
             <div className="flex items-center justify-between">
               <label className="font-semibold text-slate-800 flex items-center gap-1.5">
@@ -540,13 +596,11 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 Unggah Berkas Scan / Foto Fisik Surat
               </label>
               <span className="text-[11px] text-slate-400">
-                {jenis === 'masuk'
-                  ? 'Maks. 5 MB per file • PDF, JPG/JPEG, PNG'
-                  : 'Mendukung PDF & Gambar (Foto Kamera HP / Scanner)'}
+                Maks. 5 MB per file • PDF, JPG/JPEG, PNG
               </span>
             </div>
 
-            {jenis === 'masuk' && fileError && (
+            {fileError && (
               <div className="flex items-start gap-2 px-3 py-2 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
                 <span>{fileError}</span>
@@ -579,67 +633,27 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               </div>
             )}
 
-            {/* Tombol simulasi HANYA untuk Surat Keluar (prototipe lokal);
-                Surat Masuk memakai unggah file sungguhan di atas. */}
-            {jenis === 'keluar' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <input
-                  type="file"
-                  id="file-upload-input"
-                  onChange={handleFileDrop}
-                  className="hidden"
-                  accept=".pdf,image/*"
-                />
-                <label
-                  htmlFor="file-upload-input"
-                  className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-medium transition-colors"
-                >
-                  <Upload className="w-3.5 h-3.5 text-slate-500" />
-                  Pilih Berkas dari PC
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => handleSimulateAddAttachment('pdf')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg transition-colors text-[11px]"
-                >
-                  <FileText className="w-3 h-3 text-rose-600" />
-                  + Simulasi Scan PDF
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSimulateAddAttachment('gambar')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg transition-colors text-[11px]"
-                >
-                  <ImageIcon className="w-3 h-3 text-blue-600" />
-                  + Simulasi Foto Berkas Fisik
-                </button>
-              </div>
-            )}
-
-            {jenis === 'masuk' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <input
-                  type="file"
-                  id="file-upload-input-masuk"
-                  onChange={handleFileDrop}
-                  className="hidden"
-                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                />
-                <label
-                  htmlFor="file-upload-input-masuk"
-                  className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-medium transition-colors"
-                >
-                  <Upload className="w-3.5 h-3.5 text-slate-500" />
-                  Pilih Berkas dari PC
-                </label>
-                <span className="text-[11px] text-slate-400">
-                  File diunggah ke server setelah surat berhasil disimpan.
-                </span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                type="file"
+                id="file-upload-input"
+                onChange={handleFileDrop}
+                className="hidden"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              />
+              <label
+                htmlFor="file-upload-input"
+                className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-medium transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5 text-slate-500" />
+                Pilih Berkas dari PC
+              </label>
+              <span className="text-[11px] text-slate-400">
+                File diunggah ke server setelah surat berhasil disimpan.
+              </span>
+            </div>
           </div>
+          )}
 
           {/* Action Buttons */}
           <div className="pt-3 border-t border-slate-200 space-y-2">
@@ -666,7 +680,11 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 }`}
               >
                 {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                {isSaving ? 'Menyimpan...' : 'Simpan ke Arsip Lokal'}
+                {isSaving
+                  ? 'Menyimpan...'
+                  : isEditMode
+                    ? 'Simpan Perubahan'
+                    : 'Simpan ke Arsip Lokal'}
               </button>
             </div>
           </div>

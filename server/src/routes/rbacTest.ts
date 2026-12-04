@@ -13,7 +13,7 @@ import { requireRole } from '../middleware/requireRole';
  * endpoint nyata nanti:
  *
  *   router.get('/x', requireAuth, requireRole('admin'), handler);
- *   router.get('/x', requireAuth, requireRole('admin', 'petugas'), handler);
+ *   router.get('/x', requireAuth, requireRole('admin', 'pimpinan'), handler);
  */
 export const rbacTestRouter = Router();
 
@@ -22,11 +22,11 @@ rbacTestRouter.get('/_test/rbac/admin', requireAuth, requireRole('admin'), (req,
   res.status(200).json({ status: 'ok', scope: 'admin-only', role: req.authUser?.role });
 });
 
-// operasional: admin + petugas (akses operasional arsip).
+// operasional: khusus admin (Phase 2H-6: kebijakan dua role — tulis/operasional hanya admin).
 rbacTestRouter.get(
   '/_test/rbac/operasional',
   requireAuth,
-  requireRole('admin', 'petugas'),
+  requireRole('admin'),
   (req, res) => {
     res.status(200).json({ status: 'ok', scope: 'operasional', role: req.authUser?.role });
   },

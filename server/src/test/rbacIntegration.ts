@@ -1,3 +1,4 @@
+import { requireTestDatabase } from './testDbGuard';
 import type { NextFunction, Request, Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from '../auth/password';
@@ -16,14 +17,15 @@ import type { AuthUser } from '../auth/user';
  *
  * Yang divalidasi:
  *   A. admin       → endpoint admin-only 200
- *   B. petugas     → admin-only 403, operasional 200, baca 200
+ *   B. petugas     → admin-only 403, operasional 403, baca 200 (2H-6: read-only)
  *   C. pimpinan    → admin-only 403, operasional 403, baca 200
  *   D. tanpa login → 401
  *   E. role palsu dari query/header diabaikan → tetap 403
  *      role tak dikenal di level middleware → 403
  *   - perubahan role di DATABASE memengaruhi request berikutnya
  *   - user is_active=false → 401 (session dihancurkan)
- *   - setelah test: users kembali hanya "admin"
+ *   - setelah test: users kembali seperti semula — 1 (akun admin asli
+ *     tidak dihapus tes) atau 0 (fixture admin sementara sudah dihapus)
  *
  * CATATAN fixture: transaksi (BEGIN/ROLLBACK) TIDAK mungkin dipakai di
  * sini karena login di server memakai koneksi pool BERBEDA sehingga tidak
@@ -135,6 +137,7 @@ function probeRequireRole(role: string | undefined): number {
 }
 
 async function main(): Promise<void> {
+  requireTestDatabase(); // 4A: tolak berjalan tanpa DATABASE_URL uji eksplisit
   // Opsional: RBAC_ADMIN_PASSWORD → login akun admin ASLI.
   // Tanpa env ini → bagian A memakai fixture admin sementara (lihat bawah).
   const adminPassword = process.env.RBAC_ADMIN_PASSWORD || undefined;
@@ -168,6 +171,10 @@ async function main(): Promise<void> {
   const cookies = new Map<string, string>();
   const passwords = new Map<string, string>();
 
+  // Dideklarasikan di LUAR try agar terlihat pada pemeriksaan akhir (bagian J).
+  // Nilai: 'akun asli' | 'fixture sementara' (lihat bagian A di bawah).
+  let adminSource = 'belum ditentukan';
+
   try {
     // ---- Bersihkan sisa fixture dari run sebelumnya (jaga-jaga) ----
     for (const fixture of [...FIXTURES, TMP_ADMIN]) {
@@ -197,7 +204,6 @@ async function main(): Promise<void> {
     // database, password acak di memori, dihapus pada blok cleanup.
     let adminCookie: string;
     let adminSecret: string;
-    let adminSource: string;
     if (adminPassword) {
       const admin = await login('admin', adminPassword);
       adminCookie = admin.cookie;
@@ -256,7 +262,7 @@ async function main(): Promise<void> {
     );
     check('B. 403 tidak membocorkan daftar role internal', !/pimpinan|allowedRoles/i.test(bAdmin.raw));
     const bOps = await callApi('/api/_test/rbac/operasional', { cookie: petugas.cookie });
-    check('B. petugas → endpoint operasional = 200', bOps.status === 200, `status=${bOps.status}`);
+    check('B. petugas → endpoint operasional = 403 (2H-6: tulis hanya admin)', bOps.status === 403, `status=${bOps.status}`);
     const bRead = await callApi('/api/_test/rbac/baca', { cookie: petugas.cookie });
     check('B. petugas → endpoint baca = 200', bRead.status === 200, `status=${bRead.status}`);
 
@@ -282,8 +288,10 @@ async function main(): Promise<void> {
     check('E. tanpa authUser (requireRole tanpa requireAuth) → 401', probeRequireRole(undefined) === 401);
 
     // ---- 8. Role dari DATABASE memengaruhi request berikutnya ----
+    // 2H-6: petugas & pimpinan sama-sama read-only, jadi pembanding yang
+    // terlihat adalah kenaikan petugas → admin (operasional 403 → 200).
     await pool.query(
-      `UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'pimpinan')
+      `UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'admin')
         WHERE username = $1`,
       ['rbac-tmp-petugas'],
     );
@@ -291,8 +299,8 @@ async function main(): Promise<void> {
       cookie: petugas.cookie,
     });
     check(
-      '8. role DB berubah (petugas→pimpinan), session sama → operasional jadi 403',
-      afterRoleChange.status === 403,
+      '8. role DB berubah (petugas→admin), session sama → operasional jadi 200',
+      afterRoleChange.status === 200,
       `status=${afterRoleChange.status}`,
     );
 
@@ -333,7 +341,15 @@ async function main(): Promise<void> {
     "SELECT username FROM users WHERE username LIKE 'rbac-tmp-%'",
   );
 
-  check('setelah test: users = 1 (hanya admin)', Number(usersCount.rows[0].c) === 1);
+  // Jumlah user akhir bergantung pada sumber akun admin (bagian A):
+  // - 'akun asli' (RBAC_ADMIN_PASSWORD): admin asli tidak dihapus tes → 1.
+  // - 'fixture sementara': admin fixture ikut dihapus saat cleanup → 0.
+  const expectedUsers = adminSource === 'akun asli' ? 1 : 0;
+  check(
+    `setelah test: users = ${expectedUsers} (${adminSource})`,
+    Number(usersCount.rows[0].c) === expectedUsers,
+    `count=${usersCount.rows[0].c}`,
+  );
   check('setelah test: roles = 3', Number(rolesCount.rows[0].c) === 3);
   check(
     'setelah test: roles tetap admin/petugas/pimpinan',

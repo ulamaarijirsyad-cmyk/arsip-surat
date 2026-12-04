@@ -1,11 +1,16 @@
 /**
- * Definisi role untuk authorization (Phase 2C-3: RBAC).
+ * Definisi role untuk authorization (Phase 2C-3: RBAC; disederhanakan 2H-6).
  *
  * - Nama role diambil dari tabel `roles` (seed Phase 2B-2).
  * - ID role TIDAK PERNAH dipakai dalam kode: perbandingan selalu
  *   berdasarkan NAME.
  * - Type `RoleName` membuat pemanggilan `requireRole('admimn')`
  *   gagal saat compile (type-safe).
+ *
+ * Phase 2H-6: kebijakan akses efektif DUA role — admin (operasional
+ * penuh) dan pimpinan (baca). `petugas` tetap ada di daftar ini dan di
+ * database (riwayat/audit/FK tidak dihapus) tetapi TIDAK lagi masuk
+ * daftar izin tulis mana pun; akun lama hanya mendapat akses baca.
  */
 
 export const ROLE_NAMES = ['admin', 'petugas', 'pimpinan'] as const;

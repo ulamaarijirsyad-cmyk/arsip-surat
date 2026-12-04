@@ -8,6 +8,8 @@ import {
   Server, 
   ShieldCheck,
   Building2,
+  History,
+  LayoutDashboard,
   Plus,
   User,
   LogOut
@@ -18,9 +20,21 @@ import { exportToCSV } from '../mockData';
 interface HeaderProps {
   activeTab: 'semua' | 'masuk' | 'keluar';
   setActiveTab: (tab: 'semua' | 'masuk' | 'keluar') => void;
+  /**
+   * Tampilan aktif: daftar surat (default), Audit Log (admin), atau
+   * Dashboard (pimpinan, 2H-7). Menu Audit Log hanya dirender untuk admin
+   * dan Dashboard hanya untuk pimpinan — UI hiding BUKAN keamanan; backend
+   * tetap menjalankan requireRole pada masing-masing endpoint.
+   */
+  activeView: 'surat' | 'audit' | 'dashboard';
+  setActiveView: (view: 'surat' | 'audit' | 'dashboard') => void;
   items: SuratItem[];
   /** Total surat masuk dari server (ikut filter/pagination aktif). */
   masukCount: number;
+  /** Total surat keluar dari server (ikut filter/pagination aktif). */
+  keluarCount: number;
+  /** Total surat keluar Non-TTE global dari server (kartu statistik). */
+  nonTteCount: number;
   /** false → sembunyikan tombol tulis (pimpinan). UI hiding ≠ keamanan. */
   canWrite: boolean;
   /** User login dari GET /api/auth/me (null = belum login). */
@@ -33,8 +47,12 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
+  activeView,
+  setActiveView,
   items,
   masukCount,
+  keluarCount,
+  nonTteCount,
   canWrite,
   user,
   onLogout,
@@ -42,8 +60,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenRancanganModal,
 }) => {
   const countMasuk = masukCount;
-  const countKeluar = items.filter(i => i.jenis === 'keluar').length;
-  const countNonTTE = items.filter(i => i.jenis === 'keluar' && i.tipeTandaTangan === 'Manual / Basah').length;
+  const countKeluar = keluarCount;
+  const countNonTTE = nonTteCount;
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
@@ -159,9 +177,9 @@ export const Header: React.FC<HeaderProps> = ({
         <nav className="flex items-center gap-2">
           <button
             id="tab-semua-surat"
-            onClick={() => setActiveTab('semua')}
+            onClick={() => { setActiveTab('semua'); setActiveView('surat'); }}
             className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
-              activeTab === 'semua'
+              activeTab === 'semua' && activeView === 'surat'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
@@ -171,9 +189,9 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             id="tab-surat-masuk"
-            onClick={() => setActiveTab('masuk')}
+            onClick={() => { setActiveTab('masuk'); setActiveView('surat'); }}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
-              activeTab === 'masuk'
+              activeTab === 'masuk' && activeView === 'surat'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
@@ -184,9 +202,9 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             id="tab-surat-keluar"
-            onClick={() => setActiveTab('keluar')}
+            onClick={() => { setActiveTab('keluar'); setActiveView('surat'); }}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
-              activeTab === 'keluar'
+              activeTab === 'keluar' && activeView === 'surat'
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
@@ -199,6 +217,43 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             )}
           </button>
+
+          {/* Menu Audit Log — HANYA admin (di sisi klien). Backend tetap
+              otoritas: GET /api/audit-logs memakai requireRole('admin'). */}
+          {user?.role === 'admin' && (
+            <button
+              id="tab-audit-log"
+              onClick={() => setActiveView('audit')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+                activeView === 'audit'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+              title="Riwayat aktivitas pengguna pada sistem (khusus admin)"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Audit Log</span>
+            </button>
+          )}
+
+          {/* Menu Dashboard — HANYA pimpinan (di sisi klien, 2H-7). Backend
+              tetap otoritas: GET /api/stats/summary memakai
+              requireRole('admin', 'pimpinan'). */}
+          {user?.role === 'pimpinan' && (
+            <button
+              id="tab-dashboard-pimpinan"
+              onClick={() => setActiveView('dashboard')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
+                activeView === 'dashboard'
+                  ? 'bg-blue-800 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+              title="Ringkasan pengawasan surat & disposisi (khusus Pemimpin)"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>Dashboard</span>
+            </button>
+          )}
         </nav>
 
         {/* Context badge showing resolution to dialogue */}

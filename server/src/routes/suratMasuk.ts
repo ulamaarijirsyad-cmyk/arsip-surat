@@ -2,8 +2,9 @@ import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import type { QueryResultRow } from 'pg';
 import { DatabaseNotConfiguredError, query } from '../db';
+import { recordBusinessAudit } from '../audit/audit';
 import { requireAuth } from '../middleware/requireAuth';
-import { requireRole } from '../middleware/requireRole';
+import { requireRole, requireRoleAudited } from '../middleware/requireRole';
 import { parseIdParam } from '../validation/common';
 import {
   parseSuratMasukListQuery,
@@ -17,9 +18,9 @@ import {
  *
  *   GET    /api/surat-masuk       — list + pagination + filter (semua role)
  *   GET    /api/surat-masuk/:id   — detail (semua role)
- *   POST   /api/surat-masuk       — buat (admin, petugas)
- *   PUT    /api/surat-masuk/:id   — ubah (admin, petugas)
- *   DELETE /api/surat-masuk/:id   — soft delete (admin, petugas)
+ *   POST   /api/surat-masuk       — buat (admin)
+ *   PUT    /api/surat-masuk/:id   — ubah (admin)
+ *   DELETE /api/surat-masuk/:id   — soft delete (admin)
  *
  * Prinsip keamanan:
  * - Authorization memakai requireAuth + requireRole (Phase 2C-3),
@@ -35,12 +36,31 @@ import {
 
 export const suratMasukRouter = Router();
 
+/**
+ * Ekspresi turunan `status_disposisi` (Phase 2G-1) — dihitung dari tabel
+ * disposisi, BUKAN kolom tersimpan:
+ * - 0 baris disposisi          → 'Belum Didisposisi'
+ * - semua baris 'selesai'      → 'Selesai Ditindaklanjuti'
+ * - selain itu                 → 'Diteruskan ke Seksi/Staf'
+ * Nilai 'Didisposisi ke Pimpinan' tidak dapat diturunkan dari skema
+ * (tidak ada pembeda pimpinan vs staf) sehingga tidak dipakai.
+ * Catatan: subquery agregat SELALU menghasilkan tepi satu baris — kasus
+ * 0 baris ditangani oleh cabang `count(*) > 0` (NULL) + COALESCE.
+ */
+const STATUS_DISPONISI_EXPR = `COALESCE(
+    (SELECT CASE
+       WHEN bool_and(d.status = 'selesai') THEN 'Selesai Ditindaklanjuti'
+       WHEN count(*) > 0 THEN 'Diteruskan ke Seksi/Staf'
+       ELSE NULL END
+      FROM disposisi d WHERE d.surat_masuk_id = surat_masuk.id),
+    'Belum Didisposisi') AS status_disposisi`;
+
 /** Kolom SELECT dipakai ulang agar bentuk respons konsisten. */
 const SELECT_COLUMNS = `
     id, nomor_surat, tanggal_surat::text AS tanggal_surat,
     tanggal_diterima::text AS tanggal_diterima, asal_instansi, perihal,
     jenis_surat, sifat_surat, penandatangan, keterangan,
-    created_by, created_at, updated_at`;
+    created_by, created_at, updated_at, ${STATUS_DISPONISI_EXPR}`;
 
 const NOT_FOUND_MESSAGE = 'Surat masuk tidak ditemukan.';
 
@@ -58,7 +78,14 @@ interface SuratMasukRow extends QueryResultRow {
   created_by: string;
   created_at: Date;
   updated_at: Date;
+  status_disposisi: StatusDisposisiTurunan;
 }
+
+/** Nilai `status_disposisi` yang mungkin dihasilkan (turunan — lihat STATUS_DISPONISI_EXPR). */
+type StatusDisposisiTurunan =
+  | 'Belum Didisposisi'
+  | 'Diteruskan ke Seksi/Staf'
+  | 'Selesai Ditindaklanjuti';
 
 /** Bentuk respons JSON per surat (tanpa kolom deleted_at — selalu NULL di sini). */
 function toJson(row: SuratMasukRow) {
@@ -76,6 +103,7 @@ function toJson(row: SuratMasukRow) {
     created_by: Number(row.created_by),
     created_at: row.created_at,
     updated_at: row.updated_at,
+    status_disposisi: row.status_disposisi,
   };
 }
 
@@ -217,13 +245,13 @@ suratMasukRouter.get(
 
 /**
  * POST /api/surat-masuk
- * Wajib login; hanya admin & petugas.
+ * Wajib login; hanya admin.
  * created_by WAJIB dari session (req.authUser.id) — bukan dari body.
  */
 suratMasukRouter.post(
   '/surat-masuk',
   requireAuth,
-  requireRole('admin', 'petugas'),
+  requireRoleAudited({ action: 'surat_masuk.create', entityType: 'surat_masuk' }, 'admin'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const input = validateSuratMasukBody(req.body);
@@ -246,7 +274,16 @@ suratMasukRouter.post(
          RETURNING ${SELECT_COLUMNS}`,
         [...buildContentParams(input.value), actor.id],
       );
-      res.status(201).json({ data: toJson(result.rows[0] as SuratMasukRow) });
+      const created = result.rows[0] as SuratMasukRow;
+      // INSERT sudah commit → aman dicatat sebagai audit SEBELUM respons.
+      await recordBusinessAudit(req, {
+        action: 'surat_masuk.create',
+        entityType: 'surat_masuk',
+        entityId: Number(created.id),
+        description: `Surat masuk dibuat (${created.nomor_surat}).`,
+        details: { nomor_surat: created.nomor_surat },
+      });
+      res.status(201).json({ data: toJson(created) });
     } catch (err) {
       respondError(err, res, next);
     }
@@ -255,7 +292,7 @@ suratMasukRouter.post(
 
 /**
  * PUT /api/surat-masuk/:id
- * Wajib login; hanya admin & petugas; hanya surat aktif.
+ * Wajib login; hanya admin; hanya surat aktif.
  * Full-replace dengan validasi sama ketatnya dengan POST.
  * id / created_by / created_at / deleted_at TIDAK PERNAH diubah
  * (tidak dibaca dari body); updated_at diperbarui oleh trigger DB.
@@ -263,7 +300,7 @@ suratMasukRouter.post(
 suratMasukRouter.put(
   '/surat-masuk/:id',
   requireAuth,
-  requireRole('admin', 'petugas'),
+  requireRoleAudited({ action: 'surat_masuk.update', entityType: 'surat_masuk' }, 'admin'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = parseIdParam(req.params.id);
@@ -291,6 +328,14 @@ suratMasukRouter.put(
         res.status(404).json({ error: NOT_FOUND_MESSAGE });
         return;
       }
+      // UPDATE sudah commit → aman dicatat sebagai audit SEBELUM respons.
+      await recordBusinessAudit(req, {
+        action: 'surat_masuk.update',
+        entityType: 'surat_masuk',
+        entityId: Number(row.id),
+        description: `Surat masuk diperbarui (${row.nomor_surat}).`,
+        details: { nomor_surat: row.nomor_surat },
+      });
       res.status(200).json({ data: toJson(row) });
     } catch (err) {
       respondError(err, res, next);
@@ -300,13 +345,13 @@ suratMasukRouter.put(
 
 /**
  * DELETE /api/surat-masuk/:id
- * Wajib login; hanya admin & petugas. SOFT DELETE (deleted_at = now()),
+ * Wajib login; hanya admin. SOFT DELETE (deleted_at = now()),
  * baris tidak pernah dihapus fisik. 404 bila sudah terhapus/tidak ada.
  */
 suratMasukRouter.delete(
   '/surat-masuk/:id',
   requireAuth,
-  requireRole('admin', 'petugas'),
+  requireRoleAudited({ action: 'surat_masuk.delete', entityType: 'surat_masuk' }, 'admin'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = parseIdParam(req.params.id);
@@ -323,6 +368,15 @@ suratMasukRouter.delete(
         res.status(404).json({ error: NOT_FOUND_MESSAGE });
         return;
       }
+      // Soft delete sudah commit → dicatat sebagai audit (soft_delete: true
+      // menegaskan baris tidak dihapus fisik). entity_id diketahui dari param.
+      await recordBusinessAudit(req, {
+        action: 'surat_masuk.delete',
+        entityType: 'surat_masuk',
+        entityId: id.value,
+        description: 'Surat masuk dihapus (soft delete).',
+        details: { soft_delete: true },
+      });
       res.status(200).json({ status: 'ok', message: 'Surat masuk berhasil dihapus.' });
     } catch (err) {
       respondError(err, res, next);

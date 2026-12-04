@@ -12,11 +12,21 @@
     "server": "tsx server/src/server.ts",
     "dev:server": "tsx watch server/src/server.ts",
     "db:migrate": "tsx server/src/db/migrate.ts",
+    "user:create": "tsx server/src/cli/createAdmin.ts",
     "user:create-admin": "tsx server/src/cli/createAdmin.ts",
     "test:rbac": "tsx server/src/test/rbacIntegration.ts",
     "test:surat-masuk": "tsx server/src/test/suratMasukApi.ts",
+    "test:surat-keluar": "tsx server/src/test/suratKeluarApi.ts",
+    "test:disposisi": "tsx server/src/test/disposisiApi.ts",
     "test:documents": "tsx server/src/test/documentsApi.ts",
-    "test:storage": "tsx server/src/test/storageLocal.ts"
+    "test:storage": "tsx server/src/test/storageLocal.ts",
+    "test:audit": "tsx server/src/test/auditLogApi.ts",
+    "test:audit-2h3": "tsx server/src/test/audit2h3Api.ts",
+    "test:audit-2h4": "tsx server/src/test/audit2h4Api.ts",
+    "test:audit-2h5": "tsx server/src/test/audit2h5Ui.tsx",
+    "test:user-create": "tsx server/src/test/userCreateCli.ts",
+    "test:pimpinan-dashboard": "tsx server/src/test/pimpinanDashboard.tsx",
+    "test:guard-unit": "tsx server/src/test/testDbGuardUnit.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",

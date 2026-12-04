@@ -4,20 +4,27 @@ import type { QueryResultRow } from 'pg';
 import multer from 'multer';
 import { DatabaseNotConfiguredError, query } from '../db';
 import { config } from '../config/env';
+import { recordBusinessAudit } from '../audit/audit';
 import { requireAuth } from '../middleware/requireAuth';
-import { requireRole } from '../middleware/requireRole';
+import { requireRole, requireRoleAudited } from '../middleware/requireRole';
 import { parseIdParam } from '../validation/common';
 import { StorageError, createStorageAdapter, type StorageAdapter } from '../storage';
 import { buildContentDisposition, validateUploadFile } from '../documents/validation';
 
 /**
- * API Lampiran Dokumen (Phase 2E-2).
+ * API Lampiran Dokumen (Phase 2E-2; diperluas Phase 2F-1 untuk surat keluar).
  *
- *   POST   /api/surat-masuk/:id/documents   — upload file    (admin, petugas)
+ *   POST   /api/surat-masuk/:id/documents   — upload file    (admin)
  *   GET    /api/surat-masuk/:id/documents   — daftar metadata (admin, petugas, pimpinan)
+ *   POST   /api/surat-keluar/:id/documents  — upload file    (admin)
+ *   GET    /api/surat-keluar/:id/documents  — daftar metadata (admin, petugas, pimpinan)
  *   GET    /api/documents/:id/content       — preview inline  (admin, petugas, pimpinan)
  *   GET    /api/documents/:id/download      — download        (admin, petugas, pimpinan)
- *   DELETE /api/documents/:id               — soft delete     (admin, petugas)
+ *   DELETE /api/documents/:id               — soft delete     (admin)
+ *
+ * Satu baris documents SELALU menunjuk satu induk surat (CHECK constraint
+ * migration 001: tepat satu dari surat_masuk_id / surat_keluar_id terisi).
+ * Handler upload/daftar dipakai bersama untuk kedua jenis surat.
  *
  * Kontrak metadata (JSON) TIDAK PERNAH memuat stored_filename/storage_path —
  * path penyimpanan fisik tidak pernah dikirim ke client.
@@ -44,7 +51,20 @@ import { buildContentDisposition, validateUploadFile } from '../documents/valida
 export const documentsRouter = Router();
 
 const DOCUMENT_NOT_FOUND = 'Dokumen tidak ditemukan.';
-const SURAT_NOT_FOUND = 'Surat masuk tidak ditemukan.';
+
+/** Jenis induk surat untuk endpoint dokumen (masuk & keluar). */
+type SuratKind = 'masuk' | 'keluar';
+
+const SURAT_NOT_FOUND: Record<SuratKind, string> = {
+  masuk: 'Surat masuk tidak ditemukan.',
+  keluar: 'Surat keluar tidak ditemukan.',
+};
+
+/** Kolom FK induk surat pada tabel documents — konstanta kode, bukan input user. */
+const PARENT_COLUMN: Record<SuratKind, string> = {
+  masuk: 'surat_masuk_id',
+  keluar: 'surat_keluar_id',
+};
 
 /**
  * Adapter storage dibuat LAZY: modul ini di-import saat app.ts dimuat,
@@ -216,9 +236,12 @@ const uploadErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
 // Query pembantu
 // ---------------------------------------------------------------------------
 
-/** Cari surat masuk yang masih AKTIF (bukan soft-deleted). */
-async function findActiveSuratMasuk(id: number): Promise<boolean> {
-  const result = await query('SELECT 1 FROM surat_masuk WHERE id = $1 AND deleted_at IS NULL', [id]);
+/** Cari induk surat (masuk/keluar) yang masih AKTIF (bukan soft-deleted). */
+async function findActiveSurat(id: number, kind: SuratKind): Promise<boolean> {
+  // Nama tabel dari konstanta PARENT_COLUMN/SuratKind (literal kode),
+  // bukan nilai user — placeholder tetap parameterized.
+  const table = kind === 'masuk' ? 'surat_masuk' : 'surat_keluar';
+  const result = await query(`SELECT 1 FROM ${table} WHERE id = $1 AND deleted_at IS NULL`, [id]);
   return result.rows.length > 1 || result.rows.length === 1;
 }
 
@@ -242,129 +265,181 @@ async function findActiveDocument(id: number): Promise<DocumentRow | null> {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/surat-masuk/:id/documents — upload
+// POST /api/surat-{masuk|keluar}/:id/documents — upload
 // ---------------------------------------------------------------------------
+
+/** Handler upload bersama untuk induk surat masuk & keluar. */
+async function handleUploadDocument(req: Request, res: Response, next: NextFunction, kind: SuratKind): Promise<void> {
+  try {
+    const id = parseIdParam(req.params.id);
+    if (id.ok === false) {
+      res.status(400).json({ error: id.message });
+      return;
+    }
+
+    const suratExists = await findActiveSurat(id.value, kind);
+    if (!suratExists) {
+      res.status(404).json({ error: SURAT_NOT_FOUND[kind] });
+      return;
+    }
+
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "File wajib diunggah melalui field 'file' (multipart/form-data)." });
+      return;
+    }
+
+    // Validasi ketat: kosong/ukuran/magic bytes/ekstensi — GAGAL berarti
+    // file belum pernah menyentuh storage (masih buffer memori).
+    const validated = validateUploadFile({
+      buffer: file.buffer,
+      originalFilename: file.originalname,
+      declaredMime: file.mimetype,
+      maxBytes: config.maxUploadBytes,
+    });
+    if (validated.ok === false) {
+      res.status(400).json({ error: validated.message });
+      return;
+    }
+
+    const upload = validated.value;
+    const actor = req.authUser;
+    if (!actor) {
+      res.status(401).json({ error: 'Belum login.' });
+      return;
+    }
+
+    // FK induk: tepat satu kolom terisi (CHECK constraint migration 001).
+    const parentValues = kind === 'masuk' ? [id.value, null] : [null, id.value];
+
+    // 1. Simpan file fisik (nama UUID dari adapter).
+    const stored = await getStorage().save({
+      buffer: upload.buffer,
+      originalName: upload.originalFilename,
+      mimeType: upload.mimeType,
+    });
+
+    // 2. Catat metadata. Bila INSERT gagal → file dihapus kembali
+    //    agar tidak ada file yatim di storage.
+    //    Catatan: `AS d` WAJIB agar alias `d.` di RETURNING/META_COLUMNS
+    //    valid (tanpa alias, PostgreSQL melempar 42P01).
+    let created: DocumentRow;
+    try {
+      const inserted = await query<DocumentRow>(
+        `INSERT INTO documents AS d
+           (surat_masuk_id, surat_keluar_id, original_filename, stored_filename,
+            storage_path, mime_type, file_size, uploaded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING ${META_COLUMNS}, d.stored_filename`,
+        [
+          ...parentValues,
+          upload.originalFilename,
+          stored.storedName,
+          stored.storedName, // storage_path = path relatif dalam STORAGE_DIR
+          upload.mimeType,
+          upload.sizeBytes,
+          actor.id,
+        ],
+      );
+      created = inserted.rows[0] as DocumentRow;
+    } catch (err) {
+      try {
+        await getStorage().delete(stored.storedName);
+      } catch {
+        console.error('[documents] Gagal membersihkan file setelah INSERT gagal (file mungkin tertinggal).');
+      }
+      throw err;
+    }
+
+    // File fisik + metadata SUDAH tersimpan (INSERT commit, jendela
+    // kompensasi sudah lewat) → aman dicatat sebagai audit SEBELUM respons.
+    // details hanya memuat metadata aman; isi dokumen TIDAK pernah disentuh.
+    await recordBusinessAudit(req, {
+      action: 'document.upload',
+      entityType: 'document',
+      entityId: Number(created.id),
+      description: `Lampiran diunggah (${created.original_filename}).`,
+      details: {
+        original_filename: created.original_filename,
+        mime_type: created.mime_type,
+        file_size: Number(created.file_size),
+        ...(kind === 'masuk' ? { surat_masuk_id: id.value } : { surat_keluar_id: id.value }),
+      },
+    });
+    res.status(201).json({ data: toJson(created) });
+  } catch (err) {
+    respondError(err, res, next);
+  }
+}
 
 documentsRouter.post(
   '/surat-masuk/:id/documents',
   requireAuth,
-  requireRole('admin', 'petugas'),
+  // Saat penolakan, :id pada route ini adalah surat INDUK → entityType
+  // 'surat_masuk' agar entity_id tidak salah mengklaim sebagai id dokumen.
+  requireRoleAudited({ action: 'document.upload', entityType: 'surat_masuk' }, 'admin'),
   uploadSingle,
   uploadErrorHandler,
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const id = parseIdParam(req.params.id);
-      if (id.ok === false) {
-        res.status(400).json({ error: id.message });
-        return;
-      }
+  (req: Request, res: Response, next: NextFunction) => {
+    void handleUploadDocument(req, res, next, 'masuk');
+  },
+);
 
-      const suratExists = await findActiveSuratMasuk(id.value);
-      if (!suratExists) {
-        res.status(404).json({ error: SURAT_NOT_FOUND });
-        return;
-      }
-
-      const file = req.file;
-      if (!file) {
-        res.status(400).json({ error: "File wajib diunggah melalui field 'file' (multipart/form-data)." });
-        return;
-      }
-
-      // Validasi ketat: kosong/ukuran/magic bytes/ekstensi — GAGAL berarti
-      // file belum pernah menyentuh storage (masih buffer memori).
-      const validated = validateUploadFile({
-        buffer: file.buffer,
-        originalFilename: file.originalname,
-        declaredMime: file.mimetype,
-        maxBytes: config.maxUploadBytes,
-      });
-      if (validated.ok === false) {
-        res.status(400).json({ error: validated.message });
-        return;
-      }
-
-      const upload = validated.value;
-      const actor = req.authUser;
-      if (!actor) {
-        res.status(401).json({ error: 'Belum login.' });
-        return;
-      }
-
-      // 1. Simpan file fisik (nama UUID dari adapter).
-      const stored = await getStorage().save({
-        buffer: upload.buffer,
-        originalName: upload.originalFilename,
-        mimeType: upload.mimeType,
-      });
-
-      // 2. Catat metadata. Bila INSERT gagal → file dihapus kembali
-      //    agar tidak ada file yatim di storage.
-      //    Catatan: `AS d` WAJIB agar alias `d.` di RETURNING/META_COLUMNS
-      //    valid (tanpa alias, PostgreSQL melempar 42P01).
-      try {
-        const inserted = await query<DocumentRow>(
-          `INSERT INTO documents AS d
-             (surat_masuk_id, surat_keluar_id, original_filename, stored_filename,
-              storage_path, mime_type, file_size, uploaded_by)
-           VALUES ($1, NULL, $2, $3, $4, $5, $6, $7)
-           RETURNING ${META_COLUMNS}, d.stored_filename`,
-          [
-            id.value,
-            upload.originalFilename,
-            stored.storedName,
-            stored.storedName, // storage_path = path relatif dalam STORAGE_DIR
-            upload.mimeType,
-            upload.sizeBytes,
-            actor.id,
-          ],
-        );
-        res.status(201).json({ data: toJson(inserted.rows[0] as DocumentRow) });
-      } catch (err) {
-        try {
-          await getStorage().delete(stored.storedName);
-        } catch {
-          console.error('[documents] Gagal membersihkan file setelah INSERT gagal (file mungkin tertinggal).');
-        }
-        throw err;
-      }
-    } catch (err) {
-      respondError(err, res, next);
-    }
+documentsRouter.post(
+  '/surat-keluar/:id/documents',
+  requireAuth,
+  requireRoleAudited({ action: 'document.upload', entityType: 'surat_keluar' }, 'admin'),
+  uploadSingle,
+  uploadErrorHandler,
+  (req: Request, res: Response, next: NextFunction) => {
+    void handleUploadDocument(req, res, next, 'keluar');
   },
 );
 
 // ---------------------------------------------------------------------------
-// GET /api/surat-masuk/:id/documents — daftar metadata
+// GET /api/surat-{masuk|keluar}/:id/documents — daftar metadata
 // ---------------------------------------------------------------------------
+
+async function handleListDocuments(req: Request, res: Response, next: NextFunction, kind: SuratKind): Promise<void> {
+  try {
+    const id = parseIdParam(req.params.id);
+    if (id.ok === false) {
+      res.status(400).json({ error: id.message });
+      return;
+    }
+    const suratExists = await findActiveSurat(id.value, kind);
+    if (!suratExists) {
+      res.status(404).json({ error: SURAT_NOT_FOUND[kind] });
+      return;
+    }
+    const list = await query<DocumentRow>(
+      `SELECT ${META_COLUMNS}
+         FROM documents d
+        WHERE d.${PARENT_COLUMN[kind]} = $1 AND d.deleted_at IS NULL
+        ORDER BY d.id ASC`,
+      [id.value],
+    );
+    res.status(200).json({ data: list.rows.map(toJson) });
+  } catch (err) {
+    respondError(err, res, next);
+  }
+}
 
 documentsRouter.get(
   '/surat-masuk/:id/documents',
   requireAuth,
   requireRole('admin', 'petugas', 'pimpinan'),
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const id = parseIdParam(req.params.id);
-      if (id.ok === false) {
-        res.status(400).json({ error: id.message });
-        return;
-      }
-      const suratExists = await findActiveSuratMasuk(id.value);
-      if (!suratExists) {
-        res.status(404).json({ error: SURAT_NOT_FOUND });
-        return;
-      }
-      const list = await query<DocumentRow>(
-        `SELECT ${META_COLUMNS}
-           FROM documents d
-          WHERE d.surat_masuk_id = $1 AND d.deleted_at IS NULL
-          ORDER BY d.id ASC`,
-        [id.value],
-      );
-      res.status(200).json({ data: list.rows.map(toJson) });
-    } catch (err) {
-      respondError(err, res, next);
-    }
+  (req: Request, res: Response, next: NextFunction) => {
+    void handleListDocuments(req, res, next, 'masuk');
+  },
+);
+
+documentsRouter.get(
+  '/surat-keluar/:id/documents',
+  requireAuth,
+  requireRole('admin', 'petugas', 'pimpinan'),
+  (req: Request, res: Response, next: NextFunction) => {
+    void handleListDocuments(req, res, next, 'keluar');
   },
 );
 
@@ -433,7 +508,7 @@ documentsRouter.get(
 documentsRouter.delete(
   '/documents/:id',
   requireAuth,
-  requireRole('admin', 'petugas'),
+  requireRoleAudited({ action: 'document.delete', entityType: 'document' }, 'admin'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = parseIdParam(req.params.id);
@@ -458,6 +533,14 @@ documentsRouter.delete(
         res.status(404).json({ error: DOCUMENT_NOT_FOUND });
         return;
       }
+      // Soft delete sudah commit (file fisik dipertahankan) → dicatat audit.
+      await recordBusinessAudit(req, {
+        action: 'document.delete',
+        entityType: 'document',
+        entityId: id.value,
+        description: 'Lampiran dihapus (soft delete).',
+        details: { soft_delete: true },
+      });
       // File fisik TIDAK dihapus: baris soft-deleted tetap merujuk file
       // yang sama sehingga bisa dipulihkan (keputusan Phase 2E-2).
       res.status(200).json({ status: 'ok', message: 'Lampiran berhasil dihapus.' });

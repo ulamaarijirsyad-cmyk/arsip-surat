@@ -204,6 +204,18 @@ export const INITIAL_SURAT_ITEMS: SuratItem[] = [
   }
 ];
 
+/**
+ * Amankan SATU nilai sel sebelum dikutip: tanda kutip digandakan (sel sudah
+ * selalu dibungkus "..." sehingga koma & baris baru di dalam nilai aman), lalu
+ * nilai yang diawali karakter formula (=, +, -, @, tab, CR) diberi awalan
+ * apostrof agar spreadsheet TIDAK mengeksekusinya (CSV formula injection;
+ * mitigasi standar OWASP). Ekspor data normal tidak berubah tampilannya.
+ */
+function escapeCsvCell(value: string): string {
+  const escaped = value.replace(/"/g, '""');
+  return /^[=+\-@\t\r]/.test(escaped) ? `'${escaped}` : escaped;
+}
+
 export function exportToCSV(items: SuratItem[], filename: string) {
   const headers = [
     'Jenis',
@@ -221,18 +233,20 @@ export function exportToCSV(items: SuratItem[], filename: string) {
   ];
 
   const rows = items.map(item => [
-    `"${item.jenis.toUpperCase()}"`,
-    `"${item.nomorAgenda}"`,
-    `"${item.nomorSurat.replace(/"/g, '""')}"`,
-    `"${item.tanggalSurat}"`,
-    `"${item.tanggalDiterimaAtauKirim}"`,
-    `"${item.asalPengirim.replace(/"/g, '""')}"`,
-    `"${item.tujuanSurat.replace(/"/g, '""')}"`,
-    `"${item.perihal.replace(/"/g, '""')}"`,
-    `"${item.kategori}"`,
-    `"${item.tipeTandaTangan || '-'}"`,
-    `"${item.statusDisposisi || '-'}"`,
-    `"${(item.lokasiFisikBuku || item.sumberAsal || '-').replace(/"/g, '""')}"`
+    `"${escapeCsvCell(item.jenis.toUpperCase())}"`,
+    `"${escapeCsvCell(item.nomorAgenda)}"`,
+    `"${escapeCsvCell(item.nomorSurat)}"`,
+    `"${escapeCsvCell(item.tanggalSurat)}"`,
+    `"${escapeCsvCell(item.tanggalDiterimaAtauKirim)}"`,
+    `"${escapeCsvCell(item.asalPengirim)}"`,
+    `"${escapeCsvCell(item.tujuanSurat)}"`,
+    `"${escapeCsvCell(item.perihal)}"`,
+    `"${escapeCsvCell(item.kategori)}"`,
+    // Fallback '-' adalah konstanta teks (bukan data user) → tanpa awalan
+    // apostrof, agar sel kosong tetap tampil persis '-' seperti sebelumnya.
+    `"${escapeCsvCell(item.tipeTandaTangan ?? '') || '-'}"`,
+    `"${escapeCsvCell(item.statusDisposisi ?? '') || '-'}"`,
+    `"${escapeCsvCell(item.lokasiFisikBuku ?? item.sumberAsal ?? '') || '-'}"`
   ]);
 
   const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
