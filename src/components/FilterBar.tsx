@@ -21,7 +21,7 @@ const KATEGORI_OPTIONS: KategoriSurat[] = [
   'Laporan',
   'Keputusan',
   'Surat Tugas',
-  'Lainnya'
+  'Lainnya',
 ];
 
 export const FilterBar: React.FC<FilterBarProps> = ({
@@ -33,106 +33,92 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   setFilterTipeTtd,
   filterBulan,
   setFilterBulan,
-  onResetFilter
+  onResetFilter,
 }) => {
   const isFiltered = searchQuery || selectedKategori || filterTipeTtd || filterBulan;
-
   const quickSearches = ['Air Permukaan', 'Undangan', 'Kecamatan', 'Bhakti', 'Manual / Basah', 'Rudito'];
 
   return (
-    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-        {/* Search input */}
+    <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
         <div className="md:col-span-5 relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-4 h-4" />
-          </div>
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            id="input-cari-surat"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari perihal, nomor surat, instansi, penandatangan... (Cth: Air Permukaan)"
-            className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white text-slate-900 placeholder:text-slate-400 transition-all"
+            placeholder="Cari perihal, nomor surat, instansi, penandatangan..."
+            className="w-full pl-10 pr-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
 
-        {/* Filter Kategori */}
-        <div className="md:col-span-3">
+        <div className="md:col-span-3 relative">
+          <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <select
-            id="select-kategori"
             value={selectedKategori}
             onChange={(e) => setSelectedKategori(e.target.value)}
-            className="w-full py-2 px-3 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
+            className="w-full pl-8 pr-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           >
             <option value="">Semua Kategori</option>
-            {KATEGORI_OPTIONS.map((kat) => (
-              <option key={kat} value={kat}>{kat}</option>
+            {KATEGORI_OPTIONS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
             ))}
           </select>
         </div>
 
-        {/* Filter Tipe TTD (Khusus keluar / umum) */}
         <div className="md:col-span-2">
           <select
-            id="select-tipe-ttd"
             value={filterTipeTtd}
             onChange={(e) => setFilterTipeTtd(e.target.value)}
-            className="w-full py-2 px-3 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
+            className="w-full px-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           >
             <option value="">Semua Format TTD</option>
-            <option value="Manual / Basah">Tanda Tangan Basah (Non-TTE)</option>
+            <option value="Manual / Basah">Manual / Basah</option>
             <option value="TTE (Elektronik)">TTE (Elektronik)</option>
           </select>
         </div>
 
-        {/* Filter Bulan / Periode */}
-        <div className="md:col-span-2">
-          <select
-            id="select-bulan"
+        <div className="md:col-span-2 relative flex items-center gap-1.5">
+          <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="month"
             value={filterBulan}
             onChange={(e) => setFilterBulan(e.target.value)}
-            className="w-full py-2 px-3 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
-          >
-            <option value="">Semua Bulan</option>
-            <option value="2026-09">September 2026</option>
-            <option value="2026-08">Agustus 2026</option>
-            <option value="2026-07">Juli 2026</option>
-          </select>
+            className="w-full pl-8 pr-2 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+          />
         </div>
       </div>
 
-      {/* Quick Search Tag Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs text-slate-500">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
-            <Tag className="w-3 h-3" /> Cepat cari topik:
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="inline-flex items-center gap-1 text-slate-500 mr-1">
+            <Tag className="w-3 h-3" /> Cepat cari:
           </span>
-          {quickSearches.map((tag) => (
+          {quickSearches.map((q) => (
             <button
-              key={tag}
-              onClick={() => setSearchQuery(tag)}
-              className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 transition-colors border border-slate-200 text-[11px]"
+              key={q}
+              type="button"
+              onClick={() => setSearchQuery(q)}
+              className={`px-2.5 py-1 rounded-full border transition-all active:scale-95 ${
+                searchQuery === q
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                  : 'bg-slate-100/80 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border-slate-200/80'
+              }`}
             >
-              {tag}
+              {q}
             </button>
           ))}
         </div>
 
         {isFiltered && (
           <button
+            type="button"
             onClick={onResetFilter}
-            className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-700 font-medium text-xs hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition-colors"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3.5 h-3.5" />
             Reset Filter
           </button>
         )}

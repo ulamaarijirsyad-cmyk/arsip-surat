@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
   Inbox, 
   Send, 
@@ -45,6 +46,7 @@ import { SuratTable } from './components/SuratTable';
 import { LanInfoModal } from './components/LanInfoModal';
 import { AnalyticsView } from './components/AnalyticsView';
 import { UserManagementView } from './components/UserManagementView';
+import { CountUp } from './components/CountUp';
 import { printBukuAgenda } from './lib/printDisposisi';
 import { AuditLogView } from './components/AuditLogView';
 import { DashboardPimpinan } from './components/DashboardPimpinan';
@@ -1010,6 +1012,15 @@ export default function App() {
             </header>
 
             <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`${activeView}-${activeTab}-${viewMode}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2 }}
+                  className="space-y-5"
+                >
               {activeView === 'analytics' ? (
                 <AnalyticsView items={[...masukItems, ...keluarItems]} />
               ) : activeView === 'users' && user.role === 'admin' ? (
@@ -1037,7 +1048,7 @@ export default function App() {
                       </div>
                       <div>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Surat Masuk</span>
-                        <span className="text-xl font-bold text-slate-900">{totalMasuk} Dokumen</span>
+                        <span className="text-xl font-bold text-slate-900"><CountUp value={totalMasuk} /> Dokumen</span>
                       </div>
                     </div>
 
@@ -1047,7 +1058,7 @@ export default function App() {
                       </div>
                       <div>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Surat Keluar</span>
-                        <span className="text-xl font-bold text-slate-900">{totalKeluar} Dokumen</span>
+                        <span className="text-xl font-bold text-slate-900"><CountUp value={totalKeluar} /> Dokumen</span>
                       </div>
                     </div>
 
@@ -1057,7 +1068,7 @@ export default function App() {
                       </div>
                       <div>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 block">Surat Non-TTE</span>
-                        <span className="text-xl font-bold text-amber-950">{totalNonTTE} Manual</span>
+                        <span className="text-xl font-bold text-amber-950"><CountUp value={totalNonTTE} /> Manual</span>
                       </div>
                     </div>
 
@@ -1202,7 +1213,7 @@ export default function App() {
 
                     {/* Pagination server-side */}
                     {listPanel === 'ready' && listPagination.total > 0 && (
-                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 text-xs">
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs rounded-2xl px-4 py-3 text-xs">
                         <span className="text-slate-500">
                           Halaman <strong className="text-slate-800">{listPage}</strong> dari{' '}
                           <strong>{listPagination.totalPages}</strong> — total{' '}
@@ -1229,9 +1240,11 @@ export default function App() {
                   </div>
                 </>
               )}
+                </motion.div>
+              </AnimatePresence>
             </main>
 
-            <footer className="bg-white border-t border-slate-200 py-3.5 mt-8 text-xs text-slate-500">
+            <footer className="bg-white/75 backdrop-blur-md border-t border-slate-200/80 py-3.5 mt-8 text-xs text-slate-500">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>SI-ARSIP Operasional Kantor — Mode WiFi/LAN Internal (Zero Cost)</span>
                 <span className="text-slate-400">Kompatibel Lampiran SRIKANDI &amp; Non-TTE</span>
