@@ -81,7 +81,10 @@ function extractTextFromPdfBuffer(buffer: ArrayBuffer): string {
       .replace(/[^\x20-\x7E\n]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    if (cleaned.length >= 2 && /[a-zA-Z0-9]/.test(cleaned)) {
+    const isMetadataNoise =
+      /^(?:Canva|Adobe|Microsoft|Word|Skia|Quartz|PDFium|Creator|Producer|sRGB|IEC61966|D:20\d{6}|[a-z]{2}-[A-Z]{2}\s+Canva)/i.test(cleaned) ||
+      /IEC61966|ICC_Profile|xmp:|xmlns/i.test(cleaned);
+    if (!isMetadataNoise && cleaned.length >= 3 && /[a-zA-Z]/.test(cleaned)) {
       chunks.push(cleaned);
     }
   }

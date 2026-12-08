@@ -1090,7 +1090,7 @@ export default function App() {
                       </div>
                       <div>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Jaringan Kantor</span>
-                        <span className="text-xs font-bold text-emerald-700 block mt-0.5">WiFi LAN (Rp 0) &rarr;</span>
+                        <span className="text-xs font-bold text-emerald-700 block mt-0.5">WiFi LAN &rarr;</span>
                       </div>
                     </button>
                   </div>

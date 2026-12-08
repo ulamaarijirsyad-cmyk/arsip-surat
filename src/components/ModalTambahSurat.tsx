@@ -654,15 +654,23 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
             </div>
           )}
 
-          {/* Upload Scan / Foto Berkas Section (disembunyikan saat mode
-              Ubah — lampiran dikelola terpisah di modal detail surat) */}
+          {/* Upload Scan / Foto Berkas Section (gaya kotak dropzone visual) */}
           {!isEditMode && (
-          <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="font-semibold text-slate-800 flex items-center gap-1.5">
+          <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50/80 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <Paperclip className="w-3.5 h-3.5 text-blue-600" />
-                Unggah Berkas Scan / Foto Fisik Surat
-              </label>
+                <span className="font-semibold text-slate-800">
+                  Lampiran Berkas ({lampiranList.length} file)
+                </span>
+                <label
+                  htmlFor="file-upload-input"
+                  className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-slate-300 hover:border-blue-400 rounded-lg text-[11px] font-semibold transition-colors"
+                >
+                  <Upload className="w-3 h-3" />
+                  + Tambah File
+                </label>
+              </div>
               <span className="text-[11px] text-slate-400">
                 Maks. 5 MB per file • PDF, JPG/JPEG, PNG
               </span>
@@ -675,32 +683,6 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               </div>
             )}
 
-            {/* List existing attached files */}
-            {lampiranList.length > 0 && (
-              <div className="space-y-1.5">
-                {lampiranList.map((att, idx) => (
-                  <div key={att.id} className="flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
-                    <div className="flex items-center gap-2">
-                      {att.tipe === 'pdf' ? (
-                        <FileText className="w-4 h-4 text-rose-500" />
-                      ) : (
-                        <ImageIcon className="w-4 h-4 text-blue-500" />
-                      )}
-                      <span className="font-medium text-slate-800">{att.namaFile}</span>
-                      <span className="text-slate-400 text-[10px]">({att.ukuran})</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setLampiranList(lampiranList.filter((_, i) => i !== idx))}
-                      className="text-rose-500 hover:text-rose-700"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -708,10 +690,10 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleZoneDrop}
-              className={`border-2 border-dashed rounded-xl p-3 text-center transition-colors ${
+              className={`min-h-[132px] border-2 border-dashed rounded-xl p-3 transition-all flex flex-col justify-center ${
                 isDragging
-                  ? 'border-blue-500 bg-blue-50/70'
-                  : 'border-slate-300 bg-white/80 hover:border-blue-400'
+                  ? 'border-blue-500 bg-blue-50/80 scale-[1.01]'
+                  : 'border-slate-300 bg-white hover:border-blue-400'
               }`}
             >
               <input
@@ -722,18 +704,55 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 className="hidden"
                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               />
-              <label
-                htmlFor="file-upload-input"
-                className="cursor-pointer inline-flex flex-col items-center gap-1 text-slate-600"
-              >
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 rounded-lg font-semibold transition-colors">
-                  <Upload className="w-3.5 h-3.5" />
-                  Pilih Banyak Berkas / Seret ke Sini
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  Bisa memilih beberapa file PDF atau foto sekaligus.
-                </span>
-              </label>
+
+              {lampiranList.length === 0 ? (
+                <label
+                  htmlFor="file-upload-input"
+                  className="cursor-pointer flex flex-col items-center justify-center py-4 text-center gap-1.5 text-slate-500"
+                >
+                  <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-700">
+                    Seret &amp; lepas file PDF atau foto ke kotak ini
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    atau klik untuk memilih beberapa file sekaligus
+                  </span>
+                </label>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {lampiranList.map((att, idx) => (
+                    <div
+                      key={att.id}
+                      className="relative group bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col items-center text-center gap-1.5 hover:border-blue-300 transition-colors"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setLampiranList(lampiranList.filter((_, i) => i !== idx))}
+                        className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-300 flex items-center justify-center shadow-2xs"
+                        title="Hapus file"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                      <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex items-center justify-center">
+                        {att.tipe === 'pdf' ? (
+                          <FileText className="w-6 h-6 text-rose-500" />
+                        ) : (
+                          <ImageIcon className="w-6 h-6 text-blue-500" />
+                        )}
+                      </div>
+                      <span
+                        className="text-[11px] font-semibold text-slate-800 truncate w-full px-1"
+                        title={att.namaFile}
+                      >
+                        {att.namaFile}
+                      </span>
+                      <span className="text-[10px] text-slate-400">{att.ukuran}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           )}
