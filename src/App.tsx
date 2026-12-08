@@ -279,6 +279,7 @@ export default function App() {
   const [selectedKategori, setSelectedKategori] = useState('');
   const [filterTipeTtd, setFilterTipeTtd] = useState('');
   const [filterBulan, setFilterBulan] = useState('');
+  const [filterTahun, setFilterTahun] = useState('');
 
   // -----------------------------------------------------------------------
   // Auth: sesi via GET /api/auth/me (cookie server-side, bukan localStorage).
@@ -395,6 +396,9 @@ export default function App() {
         params.set('diterima_dari', range.dari);
         params.set('diterima_sampai', range.sampai);
       }
+    } else if (/^\d{4}$/.test(filterTahun)) {
+      params.set('diterima_dari', `${filterTahun}-01-01`);
+      params.set('diterima_sampai', `${filterTahun}-12-31`);
     }
 
     (async () => {
@@ -417,7 +421,7 @@ export default function App() {
         setMasukStatus('error');
       }
     })();
-  }, [user, page, debouncedQ, selectedKategori, filterBulan, refreshTick]);
+  }, [user, page, debouncedQ, selectedKategori, filterBulan, filterTahun, refreshTick]);
 
   // -----------------------------------------------------------------------
   // Daftar Surat Keluar dari API (Phase 2F-1) — pola sama seperti masuk:
@@ -464,6 +468,9 @@ export default function App() {
         params.set('tanggal_dari', range.dari);
         params.set('tanggal_sampai', range.sampai);
       }
+    } else if (/^\d{4}$/.test(filterTahun)) {
+      params.set('tanggal_dari', `${filterTahun}-01-01`);
+      params.set('tanggal_sampai', `${filterTahun}-12-31`);
     }
 
     (async () => {
@@ -492,7 +499,7 @@ export default function App() {
         setKeluarStatus('error');
       }
     })();
-  }, [user, keluarPage, debouncedQ, selectedKategori, filterTipeTtd, filterBulan, refreshTick]);
+  }, [user, keluarPage, debouncedQ, selectedKategori, filterTipeTtd, filterBulan, filterTahun, refreshTick]);
 
   // -----------------------------------------------------------------------
   // Detail surat (GET /api/surat-masuk/:id untuk baris dari API).
@@ -846,6 +853,7 @@ export default function App() {
     setSelectedKategori('');
     setFilterTipeTtd('');
     setFilterBulan('');
+    setFilterTahun('');
   };
 
   // -----------------------------------------------------------------------
@@ -1097,6 +1105,8 @@ export default function App() {
                     setFilterTipeTtd={setFilterTipeTtd}
                     filterBulan={filterBulan}
                     setFilterBulan={setFilterBulan}
+                    filterTahun={filterTahun}
+                    setFilterTahun={setFilterTahun}
                     onResetFilter={handleResetFilters}
                   />
 

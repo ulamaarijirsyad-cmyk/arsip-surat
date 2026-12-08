@@ -19,10 +19,12 @@ import {
   Loader2,
   AlertTriangle,
   Trash2,
-  Pencil
+  Printer
 } from 'lucide-react';
 import { SuratItem, DisposisiLog, LampiranDokumen } from '../types';
-import { ApiError } from '../lib/api';
+import { ApiError, apiFormDataFetch } from '../lib/api';
+import { printLembarDisposisi } from '../lib/printDisposisi';
+import { printLembarDisposisi } from '../lib/printDisposisi';
 import {
   fetchBlobLampiran,
   fetchDaftarLampiran,
@@ -30,17 +32,11 @@ import {
   labelTipeFile,
   mapLampiranApiToItem
 } from '../lib/documents';
-import { fetchDaftarDisposisi, mapDisposisiApiToLog } from '../lib/disposisi';
 
 interface ModalDetailSuratProps {
   item: SuratItem | null;
   onClose: () => void;
-  /**
-   * Kirim disposisi baru. Melempar error bila API gagal (modal menampilkan
-   * pesan); setelah sukses modal memuat ulang timeline-nya sendiri.
-   * Backend menentukan role yang boleh menulis (admin).
-   */
-  onAddDisposisi: (suratId: string, disposisi: DisposisiLog) => Promise<void>;
+  onAddDisposisi: (suratId: string, disposisi: DisposisiLog) => void;
   onPreviewLampiranUrl: (url: string, title: string) => void;
   /** true saat mengambil detail terbaru dari API (GET /:id). */
   isLoading?: boolean;
@@ -48,24 +44,10 @@ interface ModalDetailSuratProps {
   error?: string;
   onRetry?: () => void;
   /**
-   * true bila role user saat ini boleh menghapus lampiran (admin).
+   * true bila role user saat ini boleh menghapus lampiran (admin/petugas).
    * Penyembunyian tombol BUKAN keamanan — backend tetap memeriksa role.
    */
   canManageLampiran?: boolean;
-  /**
-   * true bila role admin — tampilkan aksi Ubah/Hapus surat.
-   * Penyembunyian tombol BUKAN keamanan — backend tetap memeriksa role.
-   */
-  canManageSurat?: boolean;
-  /** Buka form Ubah surat (surat dari API — masuk maupun keluar). */
-  onEditSurat?: (item: SuratItem) => void;
-  /**
-   * Hapus surat (DELETE /surat-masuk/:id atau /surat-keluar/:id — soft
-   * delete; endpoint mengikuti jenis surat). App menutup modal detail &
-   * segarkan daftar bila sukses; error dilempar agar ditampilkan di modal
-   * ini.
-   */
-  onDeleteSurat?: (item: SuratItem) => Promise<void>;
 }
 
 export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
@@ -76,10 +58,7 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
   isLoading = false,
   error = '',
   onRetry,
-  canManageLampiran = false,
-  canManageSurat = false,
-  onEditSurat,
-  onDeleteSurat
+  canManageLampiran = false
 }) => {
   // Semua hook dideklarasikan SEBELUM conditional return agar jumlah
   // hook stabil antar render (mengikuti aturan React Hooks).
@@ -87,34 +66,19 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
   const [instruksi, setInstruksi] = useState('');
   const [catatan, setCatatan] = useState('');
 
-  // ---- Lampiran dokumen (Phase 2E-3/2F-1): daftar dari API, surat dari API ----
+  // ---- Lampiran dokumen (Phase 2E-3): daftar dari API, hanya Surat Masuk ----
   const [daftarLampiran, setDaftarLampiran] = useState<LampiranDokumen[] | null>(null);
   const [lampiranLoading, setLampiranLoading] = useState(false);
   const [lampiranError, setLampiranError] = useState('');
   const [aksiBusyId, setAksiBusyId] = useState<string | null>(null);
   const [aksiError, setAksiError] = useState('');
+  const [uploadingMore, setUploadingMore] = useState(false);
   const lampiranSeqRef = useRef(0);
 
-  // ---- Aksi level SURAT (Ubah/Hapus) — terpisah dari aksi lampiran ----
-  const [suratAksi, setSuratAksi] = useState<'ubah' | 'hapus' | null>(null);
-  const [suratAksiError, setSuratAksiError] = useState('');
-
-  // ---- Disposisi (Phase 2G-1): riwayat dari API + state kirim form ----
-  // daftarDisposisi = null → pakai item.disposisi lokal (baris non-API);
-  // terpisah penuh dari lampiran & dari state kirim (loading/error/kosong
-  // ditampilkan terpisah pada timeline).
-  const [daftarDisposisi, setDaftarDisposisi] = useState<DisposisiLog[] | null>(null);
-  const [disposisiLoading, setDisposisiLoading] = useState(false);
-  const [disposisiError, setDisposisiError] = useState('');
-  const [disposisiBusy, setDisposisiBusy] = useState(false);
-  const [disposisiKirimError, setDisposisiKirimError] = useState('');
-  const disposisiSeqRef = useRef(0);
-
   /**
-   * Muat daftar lampiran dari backend — untuk SEMUA surat dari API
-   * (masuk & keluar). Baris non-API (tidak ada lagi) tetap memakai
-   * item.lampiran tanpa request. Guard `seq` membuat respons basi
-   * (modal ditutup/ganti) diabaikan.
+   * Muat daftar lampiran dari backend — HANYA untuk Surat Masuk dari API.
+   * Surat Keluar (prototipe lokal) tetap memakai item.lampiran tanpa request.
+   * Guard `seq` membuat respons basi (modal ditutup/ganti) diabaikan.
    */
   const loadLampiran = (target: SuratItem | null) => {
     const seq = ++lampiranSeqRef.current;
@@ -122,14 +86,12 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
     setLampiranError('');
     setAksiError('');
     setAksiBusyId(null); // aksi lama milik surat sebelumnya tidak berlaku lagi
-    setSuratAksiError('');
-    setSuratAksi(null);
-    if (!target || !target.apiSource) {
+    if (!target || target.jenis !== 'masuk' || !target.apiSource) {
       setLampiranLoading(false);
       return;
     }
     setLampiranLoading(true);
-    fetchDaftarLampiran(target.id, target.jenis)
+    fetchDaftarLampiran(target.id)
       .then(list => {
         if (seq !== lampiranSeqRef.current) return;
         setDaftarLampiran(list.map(mapLampiranApiToItem));
@@ -151,50 +113,49 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
     // Muat ulang hanya bila surat yang dituju berganti (bukan sekadar object baru).
   }, [item?.id, item?.jenis, item?.apiSource]);
 
-  /**
-   * Muat riwayat disposisi — khusus surat masuk dari API
-   * (GET /api/surat-masuk/:id/disposisi). Surat keluar & baris non-API
-   * tidak meminta apa pun (timeline memakai item.disposisi lokal).
-   * Guard `seq` membuat respons basi (modal ditutup/ganti) diabaikan.
-   */
-  const loadDisposisi = (target: SuratItem | null) => {
-    const seq = ++disposisiSeqRef.current;
-    setDisposisiKirimError('');
-    setDisposisiBusy(false);
-    if (!target || !target.apiSource || target.jenis !== 'masuk') {
-      setDisposisiLoading(false);
-      setDisposisiError('');
-      setDaftarDisposisi(null); // null → fallback item.disposisi lokal
-      return;
+  /** Pratinjau: ambil byte dari /content → object URL (dicabut App saat tutup). */
+  const handleTambahMultiLampiran = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0 || !item || !item.apiSource) return;
+    setUploadingMore(true);
+    setAksiError('');
+    try {
+      const endpoint =
+        item.jenis === 'keluar'
+          ? `/surat-keluar/${item.id}/documents`
+          : `/surat-masuk/${item.id}/documents`;
+      for (const file of Array.from(files)) {
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        await apiFormDataFetch(endpoint, fd);
+      }
+      loadLampiran(item);
+    } catch (err) {
+      setAksiError(err instanceof ApiError ? err.message : 'Gagal mengunggah lampiran.');
+    } finally {
+      setUploadingMore(false);
+      e.target.value = '';
     }
-    setDaftarDisposisi(null);
-    setDisposisiError('');
-    setDisposisiLoading(true);
-    fetchDaftarDisposisi(target.id)
-      .then(list => {
-        if (seq !== disposisiSeqRef.current) return;
-        setDaftarDisposisi(list.map(mapDisposisiApiToLog));
-        setDisposisiLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (seq !== disposisiSeqRef.current) return;
-        setDaftarDisposisi(null);
-        setDisposisiLoading(false);
-        setDisposisiError(
-          err instanceof ApiError ? err.message : 'Gagal memuat riwayat disposisi.'
-        );
-      });
   };
 
-  useEffect(() => {
-    loadDisposisi(item);
-    return () => {
-      disposisiSeqRef.current++; // request melayang jadi basi saat ganti/unmount
-    };
-    // Muat ulang hanya bila surat yang dituju berganti (konsisten dengan lampiran).
-  }, [item?.id, item?.jenis, item?.apiSource]);
+  const handleUnduhSemuaLampiran = async () => {
+    if (!daftarTampil || daftarTampil.length === 0) return;
+    setAksiError('');
+    for (const att of daftarTampil) {
+      if (isMasuk) {
+        await handleUnduhLampiranApi(att);
+      } else if (att.url) {
+        const a = document.createElement('a');
+        a.href = att.url;
+        a.download = att.namaFile;
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }
+  };
 
-  /** Pratinjau: ambil byte dari /content → object URL (dicabut App saat tutup). */
   const handlePreviewLampiranApi = async (att: LampiranDokumen) => {
     setAksiBusyId(att.id);
     setAksiError('');
@@ -246,42 +207,14 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
     }
   };
 
-  /** Buka form Ubah di App (nilai tersimpan dimuat oleh modal tambah). */
-  const handleUbahSurat = () => {
-    if (!item || !onEditSurat) return;
-    setSuratAksiError('');
-    onEditSurat(item);
-  };
-
-  /** Konfirmasi lalu hapus surat (soft delete) via endpoint DELETE per jenis. */
-  const handleHapusSurat = async () => {
-    if (!item || !onDeleteSurat) return;
-    if (!window.confirm(`Hapus surat "${item.nomorSurat}" dari daftar arsip?`)) return;
-    setSuratAksi('hapus');
-    setSuratAksiError('');
-    try {
-      await onDeleteSurat(item);
-    } catch (err) {
-      setSuratAksiError(err instanceof ApiError ? err.message : 'Gagal menghapus surat.');
-    } finally {
-      setSuratAksi(null);
-    }
-  };
-
   if (!item) return null;
 
   const isMasuk = item.jenis === 'masuk';
-  /** Daftar yang ditampilkan: API untuk surat dari server, lokal untuk baris non-API. */
-  const daftarTampil: LampiranDokumen[] = item.apiSource ? (daftarLampiran ?? []) : item.lampiran;
+  /** Daftar yang ditampilkan: API untuk Surat Masuk, lokal untuk Surat Keluar. */
+  const daftarTampil: LampiranDokumen[] = isMasuk ? (daftarLampiran ?? []) : item.lampiran;
 
-  /**
-   * Kirim disposisi dari form (Phase 2G-1): POST via App → setelah sukses,
-   * form dikosongkan dan timeline dimuat ulang dari server. Gagal API →
-   * pesan di bawah form (bukan alert); keadaan sibuk menonaktifkan tombol.
-   */
-  const handleKirimDisposisi = async (e: React.FormEvent) => {
+  const handleKirimDisposisi = (e: React.FormEvent) => {
     e.preventDefault();
-    if (disposisiBusy) return;
     if (!kepada.trim() || !instruksi.trim()) {
       alert('Tujuan disposisi dan instruksi tidak boleh kosong');
       return;
@@ -297,22 +230,10 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
       sudahDibaca: false
     };
 
-    setDisposisiBusy(true);
-    setDisposisiKirimError('');
-    try {
-      await onAddDisposisi(item.id, newLog);
-      setKepada('');
-      setInstruksi('');
-      setCatatan('');
-      // Segarkan timeline dari server (surat dari API memakai data API).
-      loadDisposisi(item);
-    } catch (err) {
-      setDisposisiKirimError(
-        err instanceof ApiError ? err.message : 'Gagal mengirim disposisi.'
-      );
-    } finally {
-      setDisposisiBusy(false);
-    }
+    onAddDisposisi(item.id, newLog);
+    setKepada('');
+    setInstruksi('');
+    setCatatan('');
   };
 
   return (
@@ -467,8 +388,44 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                 Berkas Lampiran Digital (Scan / Foto Surat)
               </h4>
               <span className="text-[11px] text-slate-400">
-                {item.apiSource && lampiranLoading ? 'Memuat...' : `${daftarTampil.length} file tersimpan`}
+                {isMasuk && lampiranLoading ? 'Memuat...' : `${daftarTampil.length} file tersimpan`}
               </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {canManageLampiran && item.apiSource && (
+                <div>
+                  <input
+                    id="detail-multi-upload"
+                    type="file"
+                    multiple
+                    onChange={handleTambahMultiLampiran}
+                    className="hidden"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                  />
+                  <label
+                    htmlFor="detail-multi-upload"
+                    className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    {uploadingMore ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{uploadingMore ? 'Mengunggah...' : '+ Tambah Banyak Lampiran'}</span>
+                  </label>
+                </div>
+              )}
+              {daftarTampil.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleUnduhSemuaLampiran}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Unduh Semua ({daftarTampil.length})</span>
+                </button>
+              )}
             </div>
 
             {/* Galat aksi lampiran (pratinjau/unduh/hapus) — pesan ramah */}
@@ -479,12 +436,12 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
               </div>
             )}
 
-            {item.apiSource && lampiranLoading ? (
+            {isMasuk && lampiranLoading ? (
               <div className="flex items-center justify-center py-6 text-slate-500">
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 <span className="text-xs">Memuat lampiran...</span>
               </div>
-            ) : item.apiSource && lampiranError ? (
+            ) : isMasuk && lampiranError ? (
               <div className="flex flex-col items-center gap-2 py-5 text-center">
                 <p className="text-xs text-rose-600">{lampiranError}</p>
                 <button
@@ -519,7 +476,7 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                           </span>
                           <span className="text-[11px] text-slate-400">
                             {labelTipeFile(att.namaFile, att.tipe)} • {att.ukuran}
-                            {att.tanggalUpload ? ` • ${att.tanggalUpload}` : ''}
+                            {isMasuk && att.tanggalUpload ? ` • ${att.tanggalUpload}` : ''}
                           </span>
                         </div>
                       </div>
@@ -527,7 +484,7 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                       <div className="flex items-center gap-2 pt-2 border-t border-slate-200/80">
                         <button
                           onClick={() =>
-                            item.apiSource
+                            isMasuk
                               ? handlePreviewLampiranApi(att)
                               : onPreviewLampiranUrl(att.url, att.namaFile)
                           }
@@ -538,7 +495,7 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                           <span>Pratinjau</span>
                         </button>
 
-                        {item.apiSource ? (
+                        {isMasuk ? (
                           <>
                             {/* Unduh isi file dari endpoint /download */}
                             <button
@@ -593,29 +550,10 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                 </span>
               </div>
 
-              {/* Timeline Disposisi — loading, error, kosong, & data: terpisah */}
-              {disposisiLoading ? (
-                <div className="flex items-center gap-2 text-xs text-slate-500 py-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                  <span>Memuat riwayat disposisi...</span>
-                </div>
-              ) : disposisiError ? (
-                <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-1">
-                    <p className="text-xs text-rose-700">{disposisiError}</p>
-                    <button
-                      type="button"
-                      onClick={() => loadDisposisi(item)}
-                      className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 underline"
-                    >
-                      Coba lagi
-                    </button>
-                  </div>
-                </div>
-              ) : (daftarDisposisi ?? item.disposisi ?? []).length > 0 ? (
+              {/* Timeline Disposisi */}
+              {item.disposisi && item.disposisi.length > 0 ? (
                 <div className="space-y-2.5">
-                  {(daftarDisposisi ?? item.disposisi ?? []).map((disp, idx) => (
+                  {item.disposisi.map((disp, idx) => (
                     <div 
                       key={disp.id} 
                       className="relative pl-6 border-l-2 border-blue-500 bg-blue-50/50 p-3 rounded-r-xl text-xs space-y-1"
@@ -645,10 +583,7 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                 <p className="text-slate-400 italic text-xs">Belum ada catatan disposisi.</p>
               )}
 
-              {/* Form Tambah Disposisi Tindak Lanjut — hanya admin
-                  (pola canManageSurat seperti tombol Ubah/Hapus; penyembunyian
-                  BUKAN keamanan — backend requireRole tetap menentukan). */}
-              {canManageSurat && (
+              {/* Form Tambah Disposisi Tindak Lanjut */}
               <form onSubmit={handleKirimDisposisi} className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2 mt-3">
                 <span className="font-bold text-slate-800 text-xs block">
                   + Teruskan Disposisi / Catatan Tindak Lanjut
@@ -683,64 +618,31 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
                   />
                   <button
                     type="submit"
-                    disabled={disposisiBusy}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded text-xs transition-colors shrink-0 disabled:opacity-60 disabled:cursor-wait"
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded text-xs transition-colors shrink-0"
                   >
-                    {disposisiBusy ? 'Mengirim...' : 'Kirim Disposisi'}
+                    Kirim Disposisi
                   </button>
                 </div>
-
-                {disposisiKirimError && (
-                  <p className="text-[11px] text-rose-600">{disposisiKirimError}</p>
-                )}
               </form>
-              )}
             </div>
           )}
         </div>
         )}
 
-        {/* Galat aksi surat (ubah/hapus) — pesan ramah dari ApiError */}
-        {suratAksiError && (
-          <div className="px-6 py-2 bg-rose-50 border-t border-rose-200 flex items-start gap-2 text-xs text-rose-700">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
-            <span>{suratAksiError}</span>
-          </div>
-        )}
-
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-200 flex items-center justify-between gap-2 bg-slate-50 rounded-b-2xl">
+        <div className="px-6 py-3 border-t border-slate-200 flex items-center justify-between bg-slate-50 rounded-b-2xl">
           <div className="text-[11px] text-slate-400">
             ID Sistem: <span className="font-mono">{item.id}</span>
           </div>
           <div className="flex items-center gap-2">
-            {/* Aksi Ubah/Hapus: surat dari API (masuk maupun keluar) & role
-                tulis (admin). Penyembunyian BUKAN keamanan — backend
-                tetap memeriksa role pada PUT/DELETE. */}
-            {item.apiSource && canManageSurat && !isLoading && !error && (
-              <>
-                <button
-                  onClick={handleUbahSurat}
-                  disabled={suratAksi !== null}
-                  className="px-4 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-60"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  Ubah
-                </button>
-                <button
-                  onClick={handleHapusSurat}
-                  disabled={suratAksi !== null}
-                  className="px-4 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-60"
-                >
-                  {suratAksi === 'hapus' ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-3.5 h-3.5" />
-                  )}
-                  Hapus
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() => printLembarDisposisi(item)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Cetak Lembar Disposisi
+            </button>
             <button
               onClick={onClose}
               className="px-4 py-1.5 text-xs font-semibold text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors"

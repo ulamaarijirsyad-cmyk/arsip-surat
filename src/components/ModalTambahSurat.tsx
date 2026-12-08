@@ -87,6 +87,8 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   // Pesan validasi awal pemilihan file (tipe/ukuran) — server tetap final.
   const [fileError, setFileError] = useState('');
   const [ocrNotice, setOcrNotice] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const keepOpenRef = useRef(false);
 
   // Status penyimpanan (mencegah double-submit & menampilkan error API).
   const [isSaving, setIsSaving] = useState(false);
@@ -166,41 +168,70 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
 
   if (!isOpen) return null;
 
-  const handleFileDrop = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // izinkan memilih file yang sama lagi
-    if (!file) return;
+  const processFiles = async (files: FileList | File[]) => {
+    const picked = Array.from(files);
+    if (picked.length === 0) return;
 
-    // Staging berkas ASLI (masuk & keluar): validasi dulu, file disimpan di
-    // state dan diunggah App SETELAH surat tersimpan & punya ID valid.
-    // Tidak ada URL placeholder/base64 — server adalah sumber kebenaran.
-    const galat = validasiFileLampiran(file);
-    if (galat) {
-      setFileError(galat);
-      return;
+    const validNew: LampiranDokumen[] = [];
+    const errors: string[] = [];
+
+    picked.forEach((file, idx) => {
+      const galat = validasiFileLampiran(file);
+      if (galat) {
+        errors.push(`${file.name}: ${galat}`);
+        return;
+      }
+      const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+      validNew.push({
+        id: `att-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        namaFile: file.name,
+        ukuran: formatUkuranFile(file.size),
+        tipe: isPdf ? 'pdf' : 'gambar',
+        url: '',
+        tanggalUpload: todayStr,
+        file
+      });
+    });
+
+    setFileError(errors.length > 0 ? errors.join(' | ') : '');
+    if (validNew.length === 0) return;
+
+    setLampiranList((prev) => [...prev, ...validNew]);
+
+    // Jalankan ekstrak OCR pada berkas valid pertama jika kolom utama masih kosong
+    const firstFile = validNew[0].file;
+    if (firstFile) {
+      try {
+        const extracted = await extractSuratMetadataFromFile(firstFile, (msg) => setOcrNotice(msg));
+        if (extracted.nomorSurat && !nomorSurat) setNomorSurat(extracted.nomorSurat);
+        if (extracted.tanggalSurat) setTanggalSurat(extracted.tanggalSurat);
+        if (extracted.perihal && !perihal) setPerihal(extracted.perihal);
+        if (extracted.asalPengirim && !asalPengirim) setAsalPengirim(extracted.asalPengirim);
+        if (extracted.ringkasan && !ringkasanIsi) setRingkasanIsi(extracted.ringkasan);
+        setOcrNotice(
+          validNew.length > 1
+            ? `${validNew.length} berkas siap diunggah. ${extracted.note}`
+            : extracted.note
+        );
+      } catch {
+        setOcrNotice(`${validNew.length} berkas siap diunggah.`);
+      }
     }
-    setFileError('');
-    const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
-    const newAtt: LampiranDokumen = {
-      id: `att-${Date.now()}`,
-      namaFile: file.name,
-      ukuran: formatUkuranFile(file.size),
-      tipe: isPdf ? 'pdf' : 'gambar',
-      url: '', // pratinjau menembus endpoint /content — bukan URL langsung
-      tanggalUpload: todayStr,
-      file
-    };
-    setLampiranList([...lampiranList, newAtt]);
-    try {
-      const extracted = await extractSuratMetadataFromFile(file, (msg) => setOcrNotice(msg));
-      if (extracted.nomorSurat && !nomorSurat) setNomorSurat(extracted.nomorSurat);
-      if (extracted.tanggalSurat) setTanggalSurat(extracted.tanggalSurat);
-      if (extracted.perihal && !perihal) setPerihal(extracted.perihal);
-      if (extracted.asalPengirim && !asalPengirim) setAsalPengirim(extracted.asalPengirim);
-      if (extracted.ringkasan && !ringkasanIsi) setRingkasanIsi(extracted.ringkasan);
-      setOcrNotice(extracted.note);
-    } catch {
-      setOcrNotice('');
+  };
+
+  const handleFileDrop = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      await processFiles(files);
+    }
+    e.target.value = '';
+  };
+
+  const handleZoneDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      await processFiles(e.dataTransfer.files);
     }
   };
 
@@ -280,7 +311,23 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
       } else {
         await onSave(newItem);
       }
-      handleClose();
+      if (keepOpenRef.current && !isEditMode) {
+        keepOpenRef.current = false;
+        setNomorSurat('');
+        setPerihal('');
+        setRingkasanIsi('');
+        setInstruksiDisposisi('');
+        setLampiranList([]);
+        setFileError('');
+        setOcrNotice('Tersimpan! Silakan lanjut input arsip surat berikutnya.');
+        const matchNum = /^(.*?)(\d+)$/.exec(nomorAgenda.trim());
+        if (matchNum) {
+          const nextNum = String(Number(matchNum[2]) + 1).padStart(matchNum[2].length, '0');
+          setNomorAgenda(`${matchNum[1]}${nextNum}`);
+        }
+      } else {
+        handleClose();
+      }
     } catch (err) {
       setSaveError(err instanceof Error && err.message ? err.message : 'Gagal menyimpan. Silakan coba lagi.');
     } finally {
@@ -654,24 +701,39 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleZoneDrop}
+              className={`border-2 border-dashed rounded-xl p-3 text-center transition-colors ${
+                isDragging
+                  ? 'border-blue-500 bg-blue-50/70'
+                  : 'border-slate-300 bg-white/80 hover:border-blue-400'
+              }`}
+            >
               <input
                 type="file"
                 id="file-upload-input"
+                multiple
                 onChange={handleFileDrop}
                 className="hidden"
                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
               />
               <label
                 htmlFor="file-upload-input"
-                className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-medium transition-colors"
+                className="cursor-pointer inline-flex flex-col items-center gap-1 text-slate-600"
               >
-                <Upload className="w-3.5 h-3.5 text-slate-500" />
-                Pilih Berkas dari PC
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 rounded-lg font-semibold transition-colors">
+                  <Upload className="w-3.5 h-3.5" />
+                  Pilih Banyak Berkas / Seret ke Sini
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Bisa memilih beberapa file PDF atau foto sekaligus.
+                </span>
               </label>
-              <span className="text-[11px] text-slate-400">
-                File diunggah ke server setelah surat berhasil disimpan.
-              </span>
             </div>
           </div>
           )}
@@ -693,9 +755,24 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               >
                 Batal
               </button>
+              {!isEditMode && (
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  onClick={() => {
+                    keepOpenRef.current = true;
+                  }}
+                  className="px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors disabled:opacity-60"
+                >
+                  Simpan &amp; Tambah Lagi
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={isSaving}
+                onClick={() => {
+                  keepOpenRef.current = false;
+                }}
                 className={`px-5 py-2 text-xs font-semibold text-white rounded-lg transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed ${
                   jenis === 'masuk' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
@@ -705,7 +782,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                   ? 'Menyimpan...'
                   : isEditMode
                     ? 'Simpan Perubahan'
-                    : 'Simpan ke Arsip Lokal'}
+                    : 'Simpan ke Arsip'}
               </button>
             </div>
           </div>
