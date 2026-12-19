@@ -136,12 +136,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
           <h2 className="text-sm font-bold text-slate-900">Tambah Akun Staf / Pimpinan</h2>
         </div>
 
-        <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+        <form onSubmit={handleCreate} autoComplete="off" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
           <input
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="Username (mis. staf.tu)"
+            autoComplete="off"
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500"
             required
           />
@@ -150,6 +151,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Nama Lengkap"
+            autoComplete="off"
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500"
             required
           />
@@ -167,6 +169,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password (min. 12 karakter)"
+            autoComplete="new-password"
             minLength={12}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500"
             required

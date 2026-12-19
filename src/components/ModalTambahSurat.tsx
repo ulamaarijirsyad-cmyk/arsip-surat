@@ -112,14 +112,40 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
    * tujuan disamakan persis seperti perilaku tombol switch tab; bila jenis
    * sama, draft ketikan pengguna TIDAK disentuh (perilaku lama dipertahankan).
    */
+  const resetFormFields = (targetJenis: JenisSurat) => {
+    const idx = items.filter((i) => i.jenis === targetJenis).length + 1;
+    setNomorAgenda(
+      targetJenis === 'masuk'
+        ? `AGD-M-2026-${String(idx + 84).padStart(3, '0')}`
+        : `AGD-K-2026-${String(idx + 41).padStart(3, '0')}`
+    );
+    setNomorSurat('');
+    setTanggalSurat(todayStr);
+    setTanggalCatat(todayStr);
+    setAsalPengirim(targetJenis === 'masuk' ? '' : 'Subbag Tata Usaha / Bapenda');
+    setTujuanSurat(targetJenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : '');
+    setPerihal('');
+    setRingkasanIsi('');
+    setKategori('Undangan');
+    setTipeTandaTangan('Manual / Basah');
+    setPenandatangan('Bpk. Rudito (Kepala Kantor)');
+    setLokasiFisikBuku(
+      targetJenis === 'masuk' ? 'Ordner SM-09 / Rak Dokumen A1' : 'Buku Arsip Surat Keluar Non-TTE 2026'
+    );
+    setInstruksiDisposisi('');
+    setSifatSurat('Biasa');
+    setLampiranList([]);
+    setFileError('');
+    setOcrNotice('');
+    setSaveError('');
+  };
+
   useEffect(() => {
     if (!isOpen || editItem) return; // mode Ubah ditangani efek prefill di bawah
     setJenis(defaultJenis);
-    if (lastOpenJenisRef.current !== defaultJenis) {
-      setAsalPengirim(defaultJenis === 'masuk' ? '' : 'Subbag Tata Usaha / Bapenda');
-      setTujuanSurat(defaultJenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : '');
-    }
+    resetFormFields(defaultJenis);
     lastOpenJenisRef.current = defaultJenis;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, defaultJenis, editItem]);
 
   /**
@@ -240,9 +266,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
    * tidak sengaja terunggah ke surat berikutnya yang dibuka.
    */
   const handleClose = () => {
-    setLampiranList([]);
-    setFileError('');
-    setOcrNotice('');
+    resetFormFields(defaultJenis);
     onClose();
   };
 
