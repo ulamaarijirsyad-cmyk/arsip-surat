@@ -64,20 +64,14 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   const [nomorSurat, setNomorSurat] = useState('');
   const [tanggalSurat, setTanggalSurat] = useState(todayStr);
   const [tanggalCatat, setTanggalCatat] = useState(todayStr);
-  const [asalPengirim, setAsalPengirim] = useState(
-    jenis === 'masuk' ? '' : 'Subbag Tata Usaha / Bapenda'
-  );
-  const [tujuanSurat, setTujuanSurat] = useState(
-    jenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : ''
-  );
+  const [asalPengirim, setAsalPengirim] = useState('');
+  const [tujuanSurat, setTujuanSurat] = useState('');
   const [perihal, setPerihal] = useState('');
   const [ringkasanIsi, setRingkasanIsi] = useState('');
   const [kategori, setKategori] = useState<KategoriSurat>('Undangan');
   const [tipeTandaTangan, setTipeTandaTangan] = useState<TipeTandaTangan>('Manual / Basah');
-  const [penandatangan, setPenandatangan] = useState('Bpk. Rudito (Kepala Kantor)');
-  const [lokasiFisikBuku, setLokasiFisikBuku] = useState(
-    jenis === 'masuk' ? 'Ordner SM-09 / Rak Dokumen A1' : 'Buku Arsip Surat Keluar Non-TTE 2026'
-  );
+  const [penandatangan, setPenandatangan] = useState('');
+  const [lokasiFisikBuku, setLokasiFisikBuku] = useState('');
   const [instruksiDisposisi, setInstruksiDisposisi] = useState('');
   // Sifat surat — wajib diisi untuk surat masuk (kolom NOT NULL di API).
   const [sifatSurat, setSifatSurat] = useState<'Biasa' | 'Penting' | 'Segera'>('Biasa');
@@ -122,16 +116,14 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
     setNomorSurat('');
     setTanggalSurat(todayStr);
     setTanggalCatat(todayStr);
-    setAsalPengirim(targetJenis === 'masuk' ? '' : 'Subbag Tata Usaha / Bapenda');
-    setTujuanSurat(targetJenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : '');
+    setAsalPengirim('');
+    setTujuanSurat('');
     setPerihal('');
     setRingkasanIsi('');
     setKategori('Undangan');
     setTipeTandaTangan('Manual / Basah');
-    setPenandatangan('Bpk. Rudito (Kepala Kantor)');
-    setLokasiFisikBuku(
-      targetJenis === 'masuk' ? 'Ordner SM-09 / Rak Dokumen A1' : 'Buku Arsip Surat Keluar Non-TTE 2026'
-    );
+    setPenandatangan('');
+    setLokasiFisikBuku('');
     setInstruksiDisposisi('');
     setSifatSurat('Biasa');
     setLampiranList([]);
@@ -163,14 +155,10 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
     setTanggalCatat(editItem.tanggalDiterimaAtauKirim);
     // "Bagian pembuat" surat keluar tidak ada di schema API → isi default
     // form (catatan gap, sama seperti kolom tujuan pada surat masuk).
-    setAsalPengirim(
-      editItem.jenis === 'keluar' ? 'Subbag Tata Usaha / Bapenda' : editItem.asalPengirim
-    );
+    setAsalPengirim(editItem.asalPengirim || '');
     // Tujuan masuk tidak ada di schema API → default form; tujuan keluar
     // (tujuan_instansi) PERSISTEN → muat nilai tersimpan.
-    setTujuanSurat(
-      editItem.tujuanSurat || (editItem.jenis === 'masuk' ? 'Kepala Kantor (Bpk. Rudito)' : '')
-    );
+    setTujuanSurat(editItem.tujuanSurat || '');
     setPerihal(editItem.perihal);
     setRingkasanIsi(editItem.ringkasanIsi);
     setKategori(editItem.kategori);
@@ -183,8 +171,8 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
     setTipeTandaTangan(
       editItem.tipeTandaTangan === 'TTE (Elektronik)' ? 'TTE (Elektronik)' : 'Manual / Basah'
     );
-    setPenandatangan(editItem.penandatangan || 'Bpk. Rudito (Kepala Kantor)');
-    if (editItem.lokasiFisikBuku) setLokasiFisikBuku(editItem.lokasiFisikBuku);
+    setPenandatangan(editItem.penandatangan || '');
+    setLokasiFisikBuku(editItem.lokasiFisikBuku || '');
     setInstruksiDisposisi('');
     setLampiranList([]); // lampiran dikelola di modal detail (bukan di sini)
     setFileError('');
@@ -410,7 +398,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 setJenis('masuk');
                 lastOpenJenisRef.current = 'masuk';
                 setAsalPengirim('');
-                setTujuanSurat('Kepala Kantor (Bpk. Rudito)');
+                setTujuanSurat('');
                 // Staging lampiran tidak boleh bercampur antar jenis surat.
                 setLampiranList([]);
                 setFileError('');
@@ -427,7 +415,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
               onClick={() => {
                 setJenis('keluar');
                 lastOpenJenisRef.current = 'keluar';
-                setAsalPengirim('Subbag Tata Usaha / Bapenda');
+                setAsalPengirim('');
                 setTujuanSurat('');
                 setLampiranList([]);
                 setFileError('');
