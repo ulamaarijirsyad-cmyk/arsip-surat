@@ -14,7 +14,11 @@ import {
   Printer,
   QrCode,
   Send,
-  Sparkles,
+  Calendar,
+  LayoutGrid,
+  ShieldAlert,
+  Tag,
+  Users,
   Wifi,
 } from 'lucide-react';
 import type { AuthUser, JenisSurat, SuratItem } from '../types';
@@ -47,12 +51,16 @@ interface BerandaViewProps {
   onPrintLabel: () => void;
   onOpenBackup: () => void;
   onOpenLan: () => void;
+  onOpenUsers?: () => void;
+  onOpenAudit?: () => void;
+  onOpenDashboard?: () => void;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function salam(hour: number): string {
+  if (hour < 4) return 'Selamat malam';
   if (hour < 11) return 'Selamat pagi';
   if (hour < 15) return 'Selamat siang';
   if (hour < 18) return 'Selamat sore';
@@ -126,8 +134,12 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   onPrintLabel,
   onOpenBackup,
   onOpenLan,
+  onOpenUsers,
+  onOpenAudit,
+  onOpenDashboard,
 }) => {
   const now = new Date();
+  const roleLabel = user.role === 'pimpinan' ? 'Pimpinan' : user.role === 'admin' ? 'Administrator' : 'Petugas';
   const namaDepan = (user.full_name || user.username).split(' ')[0];
 
   const data = useMemo(() => {
@@ -182,13 +194,27 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   ];
   let offset = 0;
 
-  const pintasan = [
-    { icon: <Printer className="w-4 h-4" />, label: 'Cetak Buku Agenda', tone: 'text-sky-600 bg-sky-50', onClick: onPrintAgenda },
-    { icon: <Download className="w-4 h-4" />, label: 'Ekspor Excel', tone: 'text-emerald-600 bg-emerald-50', onClick: onExportCsv },
-    { icon: <QrCode className="w-4 h-4" />, label: 'Label / QR Ordner', tone: 'text-violet-600 bg-violet-50', onClick: onPrintLabel },
-    { icon: <Archive className="w-4 h-4" />, label: 'Backup Bulanan', tone: 'text-amber-600 bg-amber-50', onClick: onOpenBackup, dot: needsMonthlyBackup },
-    { icon: <Wifi className="w-4 h-4" />, label: 'Akses WiFi LAN', tone: 'text-teal-600 bg-teal-50', onClick: onOpenLan },
-  ];
+  const pintasan = (canWrite
+    ? [
+        { icon: <Printer className="w-4 h-4" />, label: 'Cetak Buku Agenda', tone: 'text-sky-600 bg-sky-50', onClick: onPrintAgenda },
+        { icon: <Download className="w-4 h-4" />, label: 'Ekspor Excel', tone: 'text-emerald-600 bg-emerald-50', onClick: onExportCsv },
+        { icon: <QrCode className="w-4 h-4" />, label: 'Label / QR Ordner', tone: 'text-violet-600 bg-violet-50', onClick: onPrintLabel },
+        { icon: <Archive className="w-4 h-4" />, label: 'Backup Bulanan', tone: 'text-amber-600 bg-amber-50', onClick: onOpenBackup, dot: needsMonthlyBackup },
+        ...(onOpenUsers ? [{ icon: <Users className="w-4 h-4" />, label: 'Kelola Pengguna', tone: 'text-emerald-600 bg-emerald-50', onClick: onOpenUsers }] : []),
+        ...(onOpenAudit ? [{ icon: <ShieldAlert className="w-4 h-4" />, label: 'Audit Log', tone: 'text-rose-600 bg-rose-50', onClick: onOpenAudit }] : []),
+      ]
+    : [
+        { icon: <Inbox className="w-4 h-4" />, label: 'Cari Arsip Surat', tone: 'text-blue-600 bg-blue-50', onClick: () => onNavigate('semua') },
+        { icon: <BarChart3 className="w-4 h-4" />, label: 'Analitik & Grafik', tone: 'text-indigo-600 bg-indigo-50', onClick: onOpenAnalytics },
+        { icon: <Printer className="w-4 h-4" />, label: 'Cetak Buku Agenda', tone: 'text-sky-600 bg-sky-50', onClick: onPrintAgenda },
+        { icon: <Download className="w-4 h-4" />, label: 'Ekspor Excel', tone: 'text-emerald-600 bg-emerald-50', onClick: onExportCsv },
+        { icon: <Wifi className="w-4 h-4" />, label: 'Akses WiFi LAN', tone: 'text-teal-600 bg-teal-50', onClick: onOpenLan },
+      ]) as { icon: React.ReactNode; label: string; tone: string; onClick: () => void; dot?: boolean }[];
+
+  const pengingat: { text: string; tone: string; action?: { label: string; onClick: () => void } }[] = [];
+  if (needsMonthlyBackup) pengingat.push({ text: 'Backup bulan ini belum dibuat.', tone: 'bg-amber-400', action: { label: 'Backup', onClick: onOpenBackup } });
+  if (terlambat > 0) pengingat.push({ text: `${terlambat} surat masuk lewat 2 hari tanpa disposisi.`, tone: 'bg-rose-400' });
+  if (totalNonTte > 0) pengingat.push({ text: `${totalNonTte} surat keluar masih bertanda tangan manual (non-TTE).`, tone: 'bg-sky-400' });
 
   return (
     <div className="space-y-5 min-w-0">
@@ -213,9 +239,14 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         <div className="relative grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-7 items-center">
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide uppercase text-cyan-200/90 bg-white/10 border border-white/15 rounded-full px-3 py-1">
-              <Sparkles className="w-3 h-3" />
+              <Calendar className="w-3 h-3" />
               {now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
+            {!canWrite && (
+              <span className="ml-2 inline-block text-[11px] font-semibold text-white/90 bg-white/10 border border-white/15 rounded-full px-3 py-1">
+                {roleLabel}
+              </span>
+            )}
             <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold tracking-tight">
               {salam(now.getHours())}, {namaDepan}!
             </h2>
@@ -226,11 +257,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 </span>
               ) : data.belum > 0 ? (
                 <>
-                  Ada <strong className="text-amber-300">{data.belum} surat masuk</strong> yang belum didisposisi
+                  {canWrite ? 'Ada' : 'Saat ini ada'} <strong className="text-amber-300">{data.belum} surat masuk</strong> yang belum didisposisi
                   {terlambat > 0 && <>, <strong className="text-rose-300">{terlambat}</strong> di antaranya sudah lewat 2 hari</>}.
                 </>
               ) : (
-                'Semua surat masuk sudah tertangani. Kerja bagus, arsip hari ini rapi.'
+                'Semua surat masuk sudah memiliki disposisi.'
               )}
             </p>
 
@@ -253,13 +284,24 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('semua')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-slate-900 bg-white hover:bg-cyan-50 rounded-xl transition-colors shadow-sm"
-                >
-                  Buka Arsip Surat <ArrowRight className="w-4 h-4" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('semua')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-slate-900 bg-white hover:bg-cyan-50 rounded-xl transition-colors shadow-sm"
+                  >
+                    Buka Arsip Surat <ArrowRight className="w-4 h-4" />
+                  </button>
+                  {onOpenDashboard && (
+                    <button
+                      type="button"
+                      onClick={onOpenDashboard}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl transition-colors"
+                    >
+                      Dashboard Pimpinan
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -287,12 +329,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2 space-y-5 min-w-0">
         {/* PERLU TINDAKAN */}
-        <Card className="p-5 lg:col-span-2" delay={0.05}>
+        <Card className="p-5" delay={0.05}>
           <CardTitle
             icon={<AlertTriangle className="w-4 h-4 text-amber-600" />}
-            title="Perlu Tindakan"
+            title={canWrite ? 'Perlu Tindakan' : 'Menunggu Disposisi'}
             hint="Surat masuk yang belum didisposisi, terlama di atas"
             action={
               data.belum > 0 ? (
@@ -342,7 +385,124 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </ul>
           )}
         </Card>
-
+        {/* TREN 6 BULAN */}
+        <Card className="p-5" delay={0.15}>
+          <CardTitle
+            icon={<BarChart3 className="w-4 h-4 text-blue-600" />}
+            title="Tren 6 Bulan Terakhir"
+            hint="Jumlah surat masuk dan keluar per bulan"
+            action={
+              <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-blue-500" />Masuk</span>
+                <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-teal-400" />Keluar</span>
+              </div>
+            }
+          />
+          <div className="flex items-end gap-2 sm:gap-4 h-40 px-1">
+            {data.buckets.map((b, idx) => (
+              <div key={b.key} className="flex-1 h-full flex flex-col justify-end items-center gap-2 min-w-0">
+                <div className="flex items-end gap-1 w-full justify-center flex-1">
+                  {(['masuk', 'keluar'] as const).map((k) => (
+                    <div key={k} className="flex flex-col items-center justify-end h-full w-1/2 max-w-[22px]">
+                      {b[k] > 0 && <span className="text-[10px] font-bold text-slate-600 mb-1">{b[k]}</span>}
+                      <motion.div
+                        initial={{ height: 0 }}
+                        animate={{ height: b[k] === 0 ? 3 : `${(b[k] / maxBar) * 82}%` }}
+                        transition={{ duration: 0.6, delay: 0.2 + idx * 0.05, ease: 'easeOut' }}
+                        title={`${b.label}: ${b[k]} surat ${k}`}
+                        className={`w-full rounded-t-md ${
+                          b[k] === 0 ? 'bg-slate-100' : k === 'masuk' ? 'bg-gradient-to-t from-blue-600 to-blue-400' : 'bg-gradient-to-t from-teal-500 to-teal-300'
+                        }`}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <span className={`text-[11px] font-medium ${idx === 5 ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
+                  {b.label}
+                </span>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={onOpenAnalytics}
+            className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900"
+          >
+            Lihat analitik lengkap <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </Card>
+        {/* AKTIVITAS TERBARU */}
+        <Card className="p-5" delay={0.25}>
+          <CardTitle
+            icon={<Clock className="w-4 h-4 text-slate-600" />}
+            title="Surat Terbaru"
+            hint="Enam arsip terakhir yang tercatat"
+            action={
+              <button
+                type="button"
+                onClick={() => onNavigate('semua')}
+                className="text-xs font-semibold text-blue-700 hover:text-blue-900 inline-flex items-center gap-1"
+              >
+                Semua <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            }
+          />
+          {data.terbaru.length === 0 ? (
+            <p className="text-xs text-slate-500 py-6 text-center">Belum ada surat tercatat.</p>
+          ) : (
+            <ol className="relative ml-3 border-l-2 border-slate-100 space-y-4">
+              {data.terbaru.map((i) => (
+                <li key={`${i.jenis}-${i.id}`} className="pl-5 relative">
+                  <span
+                    className={`absolute -left-[9px] top-1 w-4 h-4 rounded-full ring-4 ring-white flex items-center justify-center text-white ${
+                      i.jenis === 'masuk' ? 'bg-blue-500' : 'bg-teal-500'
+                    }`}
+                  >
+                    {i.jenis === 'masuk' ? <Inbox className="w-2 h-2" /> : <Send className="w-2 h-2" />}
+                  </span>
+                  <button type="button" onClick={() => onOpenDetail(i)} className="w-full text-left group">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-[13px] font-semibold text-slate-900 truncate group-hover:text-blue-700 transition-colors">
+                        {i.perihal}
+                      </p>
+                      <span className="text-[11px] text-slate-400 shrink-0">{tglPendek(tanggalAcuan(i))}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {i.jenis === 'masuk' ? `Dari ${i.asalPengirim || '—'}` : `Kepada ${i.tujuanSurat || '—'}`}
+                      {' · '}
+                      {i.kategori}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+        </div>
+        <div className="space-y-5 min-w-0">
+        {/* PENGINGAT (admin) */}
+        {canWrite && (
+          <Card className="p-5" delay={0.05}>
+            <CardTitle icon={<ShieldAlert className="w-4 h-4 text-amber-600" />} title="Pengingat" hint="Hal yang perlu diperhatikan admin" />
+            {pengingat.length === 0 ? (
+              <p className="text-xs text-slate-500 flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> Tidak ada pengingat.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {pengingat.map((r) => (
+                  <li key={r.text} className="flex items-start gap-2.5 text-xs text-slate-700">
+                    <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${r.tone}`} />
+                    <span className="flex-1 leading-relaxed">{r.text}</span>
+                    {r.action && (
+                      <button type="button" onClick={r.action.onClick} className="shrink-0 font-semibold text-blue-700 hover:text-blue-900">
+                        {r.action.label}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
         {/* DONUT DISPOSISI */}
         <Card className="p-5" delay={0.1}>
           <CardTitle
@@ -391,57 +551,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </ul>
           </div>
         </Card>
-
-        {/* TREN 6 BULAN */}
-        <Card className="p-5 lg:col-span-2" delay={0.15}>
-          <CardTitle
-            icon={<BarChart3 className="w-4 h-4 text-blue-600" />}
-            title="Tren 6 Bulan Terakhir"
-            hint="Jumlah surat masuk dan keluar per bulan"
-            action={
-              <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-blue-500" />Masuk</span>
-                <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-teal-400" />Keluar</span>
-              </div>
-            }
-          />
-          <div className="flex items-end gap-2 sm:gap-4 h-40 px-1">
-            {data.buckets.map((b, idx) => (
-              <div key={b.key} className="flex-1 h-full flex flex-col justify-end items-center gap-2 min-w-0">
-                <div className="flex items-end gap-1 w-full justify-center flex-1">
-                  {(['masuk', 'keluar'] as const).map((k) => (
-                    <div key={k} className="flex flex-col items-center justify-end h-full w-1/2 max-w-[22px]">
-                      {b[k] > 0 && <span className="text-[10px] font-bold text-slate-600 mb-1">{b[k]}</span>}
-                      <motion.div
-                        initial={{ height: 0 }}
-                        animate={{ height: b[k] === 0 ? 3 : `${(b[k] / maxBar) * 82}%` }}
-                        transition={{ duration: 0.6, delay: 0.2 + idx * 0.05, ease: 'easeOut' }}
-                        title={`${b.label}: ${b[k]} surat ${k}`}
-                        className={`w-full rounded-t-md ${
-                          b[k] === 0 ? 'bg-slate-100' : k === 'masuk' ? 'bg-gradient-to-t from-blue-600 to-blue-400' : 'bg-gradient-to-t from-teal-500 to-teal-300'
-                        }`}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <span className={`text-[11px] font-medium ${idx === 5 ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
-                  {b.label}
-                </span>
-              </div>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={onOpenAnalytics}
-            className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900"
-          >
-            Lihat analitik lengkap <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </Card>
-
         {/* KATEGORI */}
         <Card className="p-5" delay={0.2}>
-          <CardTitle icon={<Sparkles className="w-4 h-4 text-violet-600" />} title="Topik Terbanyak" hint="Berdasarkan kategori surat" />
+          <CardTitle icon={<Tag className="w-4 h-4 text-violet-600" />} title="Topik Terbanyak" hint="Berdasarkan kategori surat" />
           {data.kategori.length === 0 ? (
             <p className="text-xs text-slate-500 py-6 text-center">Belum ada data.</p>
           ) : (
@@ -465,58 +577,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </ul>
           )}
         </Card>
-
-        {/* AKTIVITAS TERBARU */}
-        <Card className="p-5 lg:col-span-2" delay={0.25}>
-          <CardTitle
-            icon={<Clock className="w-4 h-4 text-slate-600" />}
-            title="Surat Terbaru"
-            hint="Enam arsip terakhir yang tercatat"
-            action={
-              <button
-                type="button"
-                onClick={() => onNavigate('semua')}
-                className="text-xs font-semibold text-blue-700 hover:text-blue-900 inline-flex items-center gap-1"
-              >
-                Semua <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            }
-          />
-          {data.terbaru.length === 0 ? (
-            <p className="text-xs text-slate-500 py-6 text-center">Belum ada surat tercatat.</p>
-          ) : (
-            <ol className="relative ml-3 border-l-2 border-slate-100 space-y-4">
-              {data.terbaru.map((i) => (
-                <li key={`${i.jenis}-${i.id}`} className="pl-5 relative">
-                  <span
-                    className={`absolute -left-[9px] top-1 w-4 h-4 rounded-full ring-4 ring-white flex items-center justify-center text-white ${
-                      i.jenis === 'masuk' ? 'bg-blue-500' : 'bg-teal-500'
-                    }`}
-                  >
-                    {i.jenis === 'masuk' ? <Inbox className="w-2 h-2" /> : <Send className="w-2 h-2" />}
-                  </span>
-                  <button type="button" onClick={() => onOpenDetail(i)} className="w-full text-left group">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[13px] font-semibold text-slate-900 truncate group-hover:text-blue-700 transition-colors">
-                        {i.perihal}
-                      </p>
-                      <span className="text-[11px] text-slate-400 shrink-0">{tglPendek(tanggalAcuan(i))}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {i.jenis === 'masuk' ? `Dari ${i.asalPengirim || '—'}` : `Kepada ${i.tujuanSurat || '—'}`}
-                      {' · '}
-                      {i.kategori}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
-
         {/* PINTASAN */}
         <Card className="p-5" delay={0.3}>
-          <CardTitle icon={<Sparkles className="w-4 h-4 text-amber-600" />} title="Pintasan" hint="Aksi yang sering dipakai" />
+          <CardTitle icon={<LayoutGrid className="w-4 h-4 text-amber-600" />} title="Pintasan" hint="Aksi yang sering dipakai" />
           <div className="space-y-2">
             {pintasan.map((p) => (
               <button
@@ -532,6 +595,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             ))}
           </div>
         </Card>
+        </div>
       </div>
     </div>
   );

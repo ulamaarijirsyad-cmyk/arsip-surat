@@ -274,6 +274,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>Cetak Label / QR Ordner</span>
             </button>
 
+            {user?.role === 'admin' && (
             <button
               onClick={() => {
                 onOpenBackupModal?.();
@@ -292,6 +293,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 />
               )}
             </button>
+            )}
 
             <button
               onClick={() => {

@@ -1065,11 +1065,7 @@ export default function App() {
                             ? 'Arsip Surat Masuk'
                             : 'Arsip Surat Keluar'}
                   </h1>
-                  <p className="text-xs text-slate-500">
-                    {activeView === 'beranda'
-                      ? 'Ringkasan arsip, disposisi, dan aktivitas surat kantor hari ini'
-                      : 'Pencarian arsip, pelacakan disposisi, dan dokumentasi lampiran fisik/PDF kantor'}
-                  </p>
+
                 </div>
               </div>
 
@@ -1141,6 +1137,9 @@ export default function App() {
                   onPrintLabel={() => printLabelOrdner([...masukItems, ...keluarItems], 'Label Ordner Arsip Surat')}
                   onOpenBackup={() => setIsBackupModalOpen(true)}
                   onOpenLan={() => setIsLanModalOpen(true)}
+                  onOpenUsers={user.role === 'admin' ? () => setActiveView('users') : undefined}
+                  onOpenAudit={user.role === 'admin' ? () => setActiveView('audit') : undefined}
+                  onOpenDashboard={user.role === 'pimpinan' ? () => setActiveView('dashboard') : undefined}
                 />
               ) : activeView === 'analytics' ? (
                 <AnalyticsView items={[...masukItems, ...keluarItems]} />
@@ -1375,8 +1374,8 @@ export default function App() {
 
             <footer className="bg-white/75 backdrop-blur-md border-t border-slate-200/80 py-3.5 mt-8 text-xs text-slate-500">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-                <span>SI-ARSIP Operasional Kantor — Mode WiFi/LAN Internal (Zero Cost)</span>
-                <span className="text-slate-400">Kompatibel Lampiran SRIKANDI &amp; Non-TTE</span>
+                <span>© {new Date().getFullYear()} SI-ARSIP · Sistem Pengarsipan Surat Operasional</span>
+                <span className="text-slate-400">Akses jaringan internal kantor</span>
               </div>
             </footer>
           </div>
