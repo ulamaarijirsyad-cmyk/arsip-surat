@@ -45,7 +45,14 @@ const loginLimiter = rateLimit({
   limit: config.loginRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Terlalu banyak percobaan login. Coba lagi beberapa saat lagi.' },
+  handler: (_req, res) => {
+    const retryAfterSeconds = Math.max(1, Math.ceil(config.loginRateLimitWindowMs / 1000));
+    res.setHeader('Retry-After', String(retryAfterSeconds));
+    res.status(429).json({
+      error: 'Terlalu banyak percobaan login gagal. Demi keamanan, tunggu beberapa saat sebelum mencoba lagi.',
+      retryAfterSeconds,
+    });
+  },
 });
 
 /**

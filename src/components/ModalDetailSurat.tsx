@@ -19,12 +19,13 @@ import {
   Loader2,
   AlertTriangle,
   Trash2,
-  Printer
+  Printer,
+  Upload,
+  QrCode
 } from 'lucide-react';
 import { SuratItem, DisposisiLog, LampiranDokumen } from '../types';
 import { ApiError, apiFormDataFetch } from '../lib/api';
-import { printLembarDisposisi } from '../lib/printDisposisi';
-import { printLembarDisposisi } from '../lib/printDisposisi';
+import { printLembarDisposisi, printLabelOrdner } from '../lib/printDisposisi';
 import {
   fetchBlobLampiran,
   fetchDaftarLampiran,
@@ -634,7 +635,16 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
           <div className="text-[11px] text-slate-400">
             ID Sistem: <span className="font-mono">{item.id}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => printLabelOrdner([item], `Label Ordner — ${item.nomorAgenda || item.nomorSurat}`)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-lg transition-colors"
+              title="Cetak label ordner / stiker QR untuk map fisik"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Cetak Label QR
+            </button>
             <button
               type="button"
               onClick={() => printLembarDisposisi(item)}

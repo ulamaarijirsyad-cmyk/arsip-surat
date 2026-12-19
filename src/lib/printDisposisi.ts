@@ -237,3 +237,94 @@ export function printBukuAgenda(items: SuratItem[], judul = 'Buku Agenda Arsip S
   win.document.write(html);
   win.document.close();
 }
+
+
+/**
+ * Buka jendela cetak Label Ordner / Map Fisik lengkap dengan matriks QR unik
+ * agar staf dapat menempel label di ordner rak arsip fisik.
+ */
+export function printLabelOrdner(items: SuratItem[], title = 'Label Ordner Arsip SI-ARSIP'): void {
+  const win = window.open('', '_blank', 'width=900,height=920');
+  if (!win) {
+    alert('Popup diblokir browser. Izinkan popup untuk mencetak Label Ordner.');
+    return;
+  }
+
+  const cards = items
+    .map((item) => {
+      const qrSvg = buildVerificationMatrixSvg(`${item.jenis}-${item.id}-${item.nomorAgenda || item.nomorSurat}`);
+      const badgeBg = item.jenis === 'masuk' ? '#dbeafe' : '#e0e7ff';
+      const badgeText = item.jenis === 'masuk' ? '#1d4ed8' : '#4338ca';
+      const pihakLabel = item.jenis === 'masuk' ? 'Dari' : 'Kepada';
+      const pihak = item.jenis === 'masuk' ? item.asalPengirim : item.tujuanSurat;
+      return `
+        <div class="label-card">
+          <div class="label-qr">${qrSvg}</div>
+          <div class="label-body">
+            <div class="label-top">
+              <span class="badge" style="background:${badgeBg};color:${badgeText};">
+                ${item.jenis === 'masuk' ? 'SURAT MASUK' : 'SURAT KELUAR'}
+              </span>
+              <span class="agenda">${escapeHtml(item.nomorAgenda || `ID-${item.id}`)}</span>
+            </div>
+            <div class="nomor">${escapeHtml(item.nomorSurat || 'Tanpa Nomor')}</div>
+            <div class="perihal">${escapeHtml(item.perihal || '-')}</div>
+            <div class="meta">
+              <span><strong>${pihakLabel}:</strong> ${escapeHtml(pihak || '-')}</span>
+              <span><strong>Tgl:</strong> ${escapeHtml(item.tanggalSurat || '-')}</span>
+            </div>
+            ${
+              item.lokasiFisikBuku
+                ? `<div class="lokasi">Rak / Ordner: ${escapeHtml(item.lokasiFisikBuku)}</div>`
+                : `<div class="lokasi muted">Rak / Ordner: (belum diisi)</div>`
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  win.document.write(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 20px; background: #fff; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+    .toolbar h1 { font-size: 16px; margin: 0; }
+    .toolbar p { font-size: 11px; color: #64748b; margin: 2px 0 0; }
+    .btn-print { padding: 8px 14px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .label-card { border: 1.5px dashed #94a3b8; border-radius: 10px; padding: 10px; display: flex; gap: 10px; align-items: center; page-break-inside: avoid; }
+    .label-qr { flex-shrink: 0; padding: 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+    .label-body { flex: 1; min-width: 0; }
+    .label-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .badge { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.4px; }
+    .agenda { font-family: monospace; font-size: 10px; font-weight: 700; color: #334155; }
+    .nomor { font-size: 11px; font-weight: 700; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .perihal { font-size: 10px; color: #334155; margin: 2px 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .meta { display: flex; flex-direction: column; gap: 1px; font-size: 9.5px; color: #475569; }
+    .lokasi { margin-top: 5px; font-size: 9.5px; font-weight: 700; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; padding: 2px 6px; border-radius: 4px; display: inline-block; }
+    .lokasi.muted { color: #64748b; background: #f8fafc; border-color: #cbd5e1; font-weight: 500; }
+    @media print {
+      body { margin: 8mm; }
+      .toolbar { display: none; }
+      .grid { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <h1>${escapeHtml(title)}</h1>
+      <p>${items.length} label siap potong &amp; tempel di ordner/map rak fisik</p>
+    </div>
+    <button class="btn-print" onclick="window.print()">Cetak Label</button>
+  </div>
+  <div class="grid">${cards || '<p>Tidak ada surat untuk dicetak.</p>'}</div>
+</body>
+</html>`);
+  win.document.close();
+}

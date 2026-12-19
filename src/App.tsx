@@ -56,6 +56,7 @@ import { ModalTambahSurat } from './components/ModalTambahSurat';
 import { ModalDetailSurat } from './components/ModalDetailSurat';
 import { RancanganCapstoneModal } from './components/RancanganCapstoneModal';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
+import { BackupBulananModal, LAST_BACKUP_MONTH_KEY } from './components/BackupBulananModal';
 import { LoginForm } from './components/LoginForm';
 
 /**
@@ -280,6 +281,17 @@ export default function App() {
   const [filterTipeTtd, setFilterTipeTtd] = useState('');
   const [filterBulan, setFilterBulan] = useState('');
   const [filterTahun, setFilterTahun] = useState('');
+  const [filterTanggalDari, setFilterTanggalDari] = useState('');
+  const [filterTanggalSampai, setFilterTanggalSampai] = useState('');
+  const [filterLampiran, setFilterLampiran] = useState<'' | 'ada' | 'belum'>('');
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [lastBackupMonth, setLastBackupMonth] = useState(() => {
+    try {
+      return localStorage.getItem(LAST_BACKUP_MONTH_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   // -----------------------------------------------------------------------
   // Auth: sesi via GET /api/auth/me (cookie server-side, bukan localStorage).
@@ -390,7 +402,10 @@ export default function App() {
     params.set('limit', String(PAGE_SIZE));
     if (debouncedQ) params.set('q', debouncedQ);
     if (selectedKategori) params.set('jenis_surat', selectedKategori);
-    if (filterBulan) {
+    if (filterTanggalDari || filterTanggalSampai) {
+      if (filterTanggalDari) params.set('diterima_dari', filterTanggalDari);
+      if (filterTanggalSampai) params.set('diterima_sampai', filterTanggalSampai);
+    } else if (filterBulan) {
       const range = monthToRange(filterBulan);
       if (range) {
         params.set('diterima_dari', range.dari);
@@ -421,7 +436,7 @@ export default function App() {
         setMasukStatus('error');
       }
     })();
-  }, [user, page, debouncedQ, selectedKategori, filterBulan, filterTahun, refreshTick]);
+  }, [user, page, debouncedQ, selectedKategori, filterBulan, filterTahun, filterTanggalDari, filterTanggalSampai, refreshTick]);
 
   // -----------------------------------------------------------------------
   // Daftar Surat Keluar dari API (Phase 2F-1) — pola sama seperti masuk:
@@ -462,7 +477,10 @@ export default function App() {
     if (selectedKategori) params.set('jenis_surat', selectedKategori);
     const statusToken = tipeTtdToStatusToken(filterTipeTtd);
     if (statusToken) params.set('status_tte', statusToken);
-    if (filterBulan) {
+    if (filterTanggalDari || filterTanggalSampai) {
+      if (filterTanggalDari) params.set('tanggal_dari', filterTanggalDari);
+      if (filterTanggalSampai) params.set('tanggal_sampai', filterTanggalSampai);
+    } else if (filterBulan) {
       const range = monthToRange(filterBulan);
       if (range) {
         params.set('tanggal_dari', range.dari);
@@ -499,7 +517,7 @@ export default function App() {
         setKeluarStatus('error');
       }
     })();
-  }, [user, keluarPage, debouncedQ, selectedKategori, filterTipeTtd, filterBulan, filterTahun, refreshTick]);
+  }, [user, keluarPage, debouncedQ, selectedKategori, filterTipeTtd, filterBulan, filterTahun, filterTanggalDari, filterTanggalSampai, refreshTick]);
 
   // -----------------------------------------------------------------------
   // Detail surat (GET /api/surat-masuk/:id untuk baris dari API).
@@ -854,6 +872,9 @@ export default function App() {
     setFilterTipeTtd('');
     setFilterBulan('');
     setFilterTahun('');
+    setFilterTanggalDari('');
+    setFilterTanggalSampai('');
+    setFilterLampiran('');
   };
 
   // -----------------------------------------------------------------------
@@ -862,10 +883,16 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const visibleItems = useMemo(() => {
-    if (activeTab === 'masuk') return masukItems;
-    if (activeTab === 'keluar') return keluarItems;
-    return [...masukItems, ...keluarItems];
-  }, [activeTab, masukItems, keluarItems]);
+    const base =
+      activeTab === 'masuk'
+        ? masukItems
+        : activeTab === 'keluar'
+          ? keluarItems
+          : [...masukItems, ...keluarItems];
+    if (filterLampiran === 'ada') return base.filter((i) => (i.lampiran?.length ?? 0) > 0);
+    if (filterLampiran === 'belum') return base.filter((i) => (i.lampiran?.length ?? 0) === 0);
+    return base;
+  }, [activeTab, masukItems, keluarItems, filterLampiran]);
 
   // Panel daftar: gabungkan status loading/error kedua daftar yang tampil.
   const listPanel: 'loading' | 'error' | 'ready' =
@@ -945,6 +972,8 @@ export default function App() {
             onLogout={handleLogout}
             onOpenRancanganModal={() => setIsRancanganModalOpen(true)}
             onOpenLanModal={() => setIsLanModalOpen(true)}
+            onOpenBackupModal={() => setIsBackupModalOpen(true)}
+            needsMonthlyBackup={lastBackupMonth !== new Date().toISOString().slice(0, 7)}
             isOpenMobile={isSidebarOpenMobile}
             onCloseMobile={() => setIsSidebarOpenMobile(false)}
           />
@@ -1107,6 +1136,12 @@ export default function App() {
                     setFilterBulan={setFilterBulan}
                     filterTahun={filterTahun}
                     setFilterTahun={setFilterTahun}
+                    filterTanggalDari={filterTanggalDari}
+                    setFilterTanggalDari={setFilterTanggalDari}
+                    filterTanggalSampai={filterTanggalSampai}
+                    setFilterTanggalSampai={setFilterTanggalSampai}
+                    filterLampiran={filterLampiran}
+                    setFilterLampiran={setFilterLampiran}
                     onResetFilter={handleResetFilters}
                   />
 
@@ -1298,6 +1333,13 @@ export default function App() {
           <LanInfoModal
             isOpen={isLanModalOpen}
             onClose={() => setIsLanModalOpen(false)}
+          />
+
+          <BackupBulananModal
+            isOpen={isBackupModalOpen}
+            onClose={() => setIsBackupModalOpen(false)}
+            items={[...masukItems, ...keluarItems]}
+            onBackupDone={(periodKey) => setLastBackupMonth(periodKey)}
           />
 
           <ImagePreviewModal

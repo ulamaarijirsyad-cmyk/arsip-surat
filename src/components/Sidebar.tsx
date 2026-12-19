@@ -14,10 +14,12 @@ import {
   ShieldAlert,
   BarChart3,
   Users,
+  QrCode,
+  Archive,
 } from 'lucide-react';
 import { AuthUser, SuratItem } from '../types';
 import { exportToCSV } from '../mockData';
-import { printBukuAgenda } from '../lib/printDisposisi';
+import { printBukuAgenda, printLabelOrdner } from '../lib/printDisposisi';
 
 interface SidebarProps {
   activeTab: 'semua' | 'masuk' | 'keluar';
@@ -33,6 +35,8 @@ interface SidebarProps {
   onLogout: () => void;
   onOpenRancanganModal?: () => void;
   onOpenLanModal: () => void;
+  onOpenBackupModal?: () => void;
+  needsMonthlyBackup?: boolean;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
 }
@@ -50,6 +54,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   user,
   onLogout,
   onOpenLanModal,
+  onOpenBackupModal,
+  needsMonthlyBackup = false,
   isOpenMobile,
   onCloseMobile,
 }) => {
@@ -239,6 +245,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <Download className="w-4 h-4 text-emerald-400" />
               <span>Ekspor Excel (.csv)</span>
+            </button>
+
+            <button
+              onClick={() => {
+                printLabelOrdner(visibleItems, 'Label Ordner Arsip Surat');
+                onCloseMobile();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+            >
+              <QrCode className="w-4 h-4 text-violet-400" />
+              <span>Cetak Label / QR Ordner</span>
+            </button>
+
+            <button
+              onClick={() => {
+                onOpenBackupModal?.();
+                onCloseMobile();
+              }}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+            >
+              <span className="flex items-center gap-2.5">
+                <Archive className="w-4 h-4 text-amber-400" />
+                <span>Backup Bulanan</span>
+              </span>
+              {needsMonthlyBackup && (
+                <span
+                  className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"
+                  title="Belum backup bulan ini"
+                />
+              )}
             </button>
 
             <button

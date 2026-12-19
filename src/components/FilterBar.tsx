@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Filter, Calendar, X, Tag, History } from 'lucide-react';
+import { Search, Filter, Calendar, X, Tag, History, Paperclip } from 'lucide-react';
 import { KategoriSurat } from '../types';
 
 const RECENT_SEARCHES_KEY = 'siarsip_recent_searches_v1';
@@ -15,6 +15,12 @@ interface FilterBarProps {
   setFilterBulan: (val: string) => void;
   filterTahun?: string;
   setFilterTahun?: (val: string) => void;
+  filterTanggalDari?: string;
+  setFilterTanggalDari?: (val: string) => void;
+  filterTanggalSampai?: string;
+  setFilterTanggalSampai?: (val: string) => void;
+  filterLampiran?: '' | 'ada' | 'belum';
+  setFilterLampiran?: (val: '' | 'ada' | 'belum') => void;
   onResetFilter: () => void;
 }
 
@@ -54,10 +60,24 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   setFilterBulan,
   filterTahun = '',
   setFilterTahun,
+  filterTanggalDari = '',
+  setFilterTanggalDari,
+  filterTanggalSampai = '',
+  setFilterTanggalSampai,
+  filterLampiran = '',
+  setFilterLampiran,
   onResetFilter,
 }) => {
   const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
-  const isFiltered = searchQuery || selectedKategori || filterTipeTtd || filterBulan || filterTahun;
+  const isFiltered =
+    searchQuery ||
+    selectedKategori ||
+    filterTipeTtd ||
+    filterBulan ||
+    filterTahun ||
+    filterTanggalDari ||
+    filterTanggalSampai ||
+    filterLampiran;
   const quickSearches = ['Air Permukaan', 'Undangan', 'Kecamatan', 'Bhakti', 'Manual / Basah', 'Rudito'];
 
   // Simpan kata kunci pencarian ke riwayat (Recents) setelah jeda mengetik
@@ -152,6 +172,49 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             onChange={(e) => setFilterBulan(e.target.value)}
             className="w-full pl-8 pr-2 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           />
+        </div>
+      </div>
+
+      {/* Baris Filter Lanjutan: Rentang Tanggal & Status Lampiran */}
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-0.5">
+        <div className="sm:col-span-4 flex items-center gap-2">
+          <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">Dari:</span>
+          <input
+            type="date"
+            value={filterTanggalDari}
+            onChange={(e) => setFilterTanggalDari?.(e.target.value)}
+            className="w-full px-2.5 py-2 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            aria-label="Filter tanggal dari"
+          />
+        </div>
+
+        <div className="sm:col-span-4 flex items-center gap-2">
+          <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">Sampai:</span>
+          <input
+            type="date"
+            value={filterTanggalSampai}
+            onChange={(e) => setFilterTanggalSampai?.(e.target.value)}
+            className="w-full px-2.5 py-2 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            aria-label="Filter tanggal sampai"
+          />
+        </div>
+
+        <div className="sm:col-span-4 relative">
+          <Paperclip className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <select
+            value={filterLampiran}
+            onChange={(e) => setFilterLampiran?.(e.target.value as '' | 'ada' | 'belum')}
+            className={`w-full pl-8 pr-2 py-2 border rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all ${
+              filterLampiran === 'belum'
+                ? 'bg-amber-50 border-amber-300 text-amber-800 font-semibold'
+                : 'bg-slate-50/80 border-slate-200 text-slate-800'
+            }`}
+            aria-label="Filter status lampiran"
+          >
+            <option value="">Semua Status Lampiran</option>
+            <option value="ada">Sudah Ada Lampiran</option>
+            <option value="belum">Belum Ada Lampiran</option>
+          </select>
         </div>
       </div>
 
