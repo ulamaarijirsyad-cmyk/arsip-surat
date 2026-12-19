@@ -16,6 +16,7 @@ import {
   Users,
   QrCode,
   Archive,
+  Home,
 } from 'lucide-react';
 import { AuthUser, SuratItem } from '../types';
 import { exportToCSV } from '../mockData';
@@ -24,8 +25,8 @@ import { printBukuAgenda, printLabelOrdner } from '../lib/printDisposisi';
 interface SidebarProps {
   activeTab: 'semua' | 'masuk' | 'keluar';
   setActiveTab: (tab: 'semua' | 'masuk' | 'keluar') => void;
-  activeView: 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard';
-  setActiveView: (view: 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard') => void;
+  activeView: 'beranda' | 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard';
+  setActiveView: (view: 'beranda' | 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard') => void;
   items: SuratItem[];
   visibleItems: SuratItem[];
   masukCount: number;
@@ -92,6 +93,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Arsip Surat
           </p>
           <nav className="space-y-1">
+            <button
+              onClick={() => {
+                setActiveView('beranda');
+                onCloseMobile();
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                activeView === 'beranda'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <Home className="w-4 h-4" />
+              <span>Beranda</span>
+            </button>
+
             <button
               onClick={() => handleSelectTab('semua')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${

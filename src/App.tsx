@@ -58,6 +58,9 @@ import { RancanganCapstoneModal } from './components/RancanganCapstoneModal';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { BackupBulananModal, LAST_BACKUP_MONTH_KEY } from './components/BackupBulananModal';
 import { LoginForm } from './components/LoginForm';
+import { BerandaView } from './components/BerandaView';
+import { exportToCSV } from './mockData';
+import { printLabelOrdner } from './lib/printDisposisi';
 
 /**
  * Phase 2D-2 — Integrasi Surat Masuk dengan API;
@@ -275,7 +278,7 @@ export default function App() {
   const [isLanModalOpen, setIsLanModalOpen] = useState(false);
   /** Tampilan aktif: daftar surat (default), Audit Log (admin, 2H-5),
    *  atau Dashboard Pemimpin (pimpinan, 2H-7). */
-  const [activeView, setActiveView] = useState<'surat' | 'analytics' | 'users' | 'audit' | 'dashboard'>('surat');
+  const [activeView, setActiveView] = useState<'beranda' | 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard'>('beranda');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedKategori, setSelectedKategori] = useState('');
   const [filterTipeTtd, setFilterTipeTtd] = useState('');
@@ -337,7 +340,7 @@ export default function App() {
     }
     setUser(null);
     setAuthNotice('');
-    setActiveView('surat');
+    setActiveView('beranda');
     setMasukItems([]);
     setPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
     setMasukStatus('loading');
@@ -352,7 +355,7 @@ export default function App() {
   /** Dipanggil saat API menjawab 401 di tengah sesi. */
   const handleSessionExpired = () => {
     setUser(null);
-    setActiveView('surat');
+    setActiveView('beranda');
     setAuthNotice('Anda belum login atau sesi telah berakhir.');
   };
 
@@ -1046,7 +1049,9 @@ export default function App() {
                 </button>
                 <div>
                   <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                    {activeView === 'analytics'
+                    {activeView === 'beranda'
+                      ? 'Beranda'
+                      : activeView === 'analytics'
                       ? 'Analitik & Grafik Arsip'
                       : activeView === 'users'
                         ? 'Kelola Pengguna Sistem'
@@ -1061,7 +1066,9 @@ export default function App() {
                             : 'Arsip Surat Keluar'}
                   </h1>
                   <p className="text-xs text-slate-500">
-                    Pencarian arsip, pelacakan disposisi, dan dokumentasi lampiran fisik/PDF kantor
+                    {activeView === 'beranda'
+                      ? 'Ringkasan arsip, disposisi, dan aktivitas surat kantor hari ini'
+                      : 'Pencarian arsip, pelacakan disposisi, dan dokumentasi lampiran fisik/PDF kantor'}
                   </p>
                 </div>
               </div>
@@ -1112,7 +1119,30 @@ export default function App() {
                   transition={{ duration: 0.2 }}
                   className="space-y-5"
                 >
-              {activeView === 'analytics' ? (
+              {activeView === 'beranda' ? (
+                <BerandaView
+                  user={user}
+                  items={[...masukItems, ...keluarItems]}
+                  loading={masukStatus === 'loading' || keluarStatus === 'loading'}
+                  totalMasuk={totalMasuk}
+                  totalKeluar={totalKeluar}
+                  totalNonTte={totalNonTTE}
+                  canWrite={canWrite}
+                  needsMonthlyBackup={lastBackupMonth !== new Date().toISOString().slice(0, 7)}
+                  onOpenDetail={handleSelectDetail}
+                  onNavigate={(tab) => {
+                    setActiveTab(tab);
+                    setActiveView('surat');
+                  }}
+                  onTambah={handleOpenTambahModal}
+                  onOpenAnalytics={() => setActiveView('analytics')}
+                  onPrintAgenda={() => printBukuAgenda([...masukItems, ...keluarItems], 'Buku Agenda Arsip Surat')}
+                  onExportCsv={() => exportToCSV([...masukItems, ...keluarItems], `rekap_arsip_surat_${new Date().toISOString().slice(0, 10)}`)}
+                  onPrintLabel={() => printLabelOrdner([...masukItems, ...keluarItems], 'Label Ordner Arsip Surat')}
+                  onOpenBackup={() => setIsBackupModalOpen(true)}
+                  onOpenLan={() => setIsLanModalOpen(true)}
+                />
+              ) : activeView === 'analytics' ? (
                 <AnalyticsView items={[...masukItems, ...keluarItems]} />
               ) : activeView === 'users' && user.role === 'admin' ? (
                 <UserManagementView

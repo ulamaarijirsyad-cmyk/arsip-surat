@@ -149,7 +149,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           </select>
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-4">
           <select
             value={filterTahun}
             onChange={(e) => setFilterTahun?.(e.target.value)}
@@ -164,15 +164,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           </select>
         </div>
 
-        <div className="md:col-span-2 relative flex items-center gap-1.5">
-          <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="month"
-            value={filterBulan}
-            onChange={(e) => setFilterBulan(e.target.value)}
-            className="w-full pl-8 pr-2 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
-          />
-        </div>
       </div>
 
       {/* Baris Filter Lanjutan: Rentang Tanggal & Status Lampiran */}
