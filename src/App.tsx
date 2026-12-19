@@ -996,7 +996,7 @@ export default function App() {
                   </button>
                 )}
 
-                {canWrite && (
+                {activeView === 'surat' && canWrite && (
                   <>
                     <button
                       id="btn-tambah-surat-masuk"

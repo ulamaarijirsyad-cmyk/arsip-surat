@@ -88,7 +88,7 @@ export const INITIAL_SURAT_ITEMS: SuratItem[] = [
     id: 'SM-2026-003',
     jenis: 'masuk',
     nomorSurat: '018/YYS-BHAKTI/VIII/2026',
-    nomorAgenda: 'AGD-M-2026-086',
+    nomorAgenda: '',
     tanggalSurat: '2026-08-28',
     tanggalDiterimaAtauKirim: '2026-08-29',
     asalPengirim: 'Yayasan Bhakti Kasih Sejahtera',
