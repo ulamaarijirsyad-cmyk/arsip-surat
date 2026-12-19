@@ -566,6 +566,60 @@ export default function App() {
     })();
   };
 
+
+  // Auto-buka detail surat ketika diakses lewat scan QR Code (?open=masuk-12 / ?open=keluar-5)
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const openParam = params.get('open');
+    if (!openParam) return;
+    const match = /^(masuk|keluar)-(\d+)$/.exec(openParam.trim());
+    if (!match) return;
+    const [, targetJenis, targetId] = match;
+    const jenis = targetJenis as 'masuk' | 'keluar';
+
+    // Bersihkan ?open= dari URL agar tidak terbuka ulang saat refresh
+    params.delete('open');
+    const cleanSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    setActiveView('surat');
+    setActiveTab(jenis);
+
+    const existing = (jenis === 'keluar' ? keluarItems : masukItems).find((i) => i.id === targetId);
+    if (existing) {
+      handleSelectDetail(existing);
+      return;
+    }
+
+    const endpoint = jenis === 'keluar' ? `/surat-keluar/${targetId}` : `/surat-masuk/${targetId}`;
+    setDetailLoading(true);
+    setDetailError('');
+    (async () => {
+      try {
+        const res =
+          jenis === 'keluar'
+            ? await apiFetch<{ data: SuratKeluar }>(endpoint)
+            : await apiFetch<{ data: SuratMasuk }>(endpoint);
+        const mapped =
+          jenis === 'keluar'
+            ? mapSuratKeluarToItem(res.data as SuratKeluar)
+            : mapSuratMasukToItem(res.data as SuratMasuk);
+        setSelectedDetailItem(mapped);
+      } catch (err) {
+        if (err instanceof ApiError && err.kind === 'unauthorized') {
+          handleSessionExpired();
+        } else {
+          showFlash('Arsip dari QR Code tidak ditemukan atau sudah dihapus.', true);
+        }
+      } finally {
+        setDetailLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
   const handleCloseDetail = () => {
     detailSeqRef.current++; // buat request yang masih melayang jadi basi
     setSelectedDetailItem(null);

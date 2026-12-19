@@ -1,4 +1,5 @@
 import { SuratItem } from '../types';
+import { generateQrSvg } from './qrSvg';
 
 function escapeHtml(text: string): string {
   return text
@@ -55,7 +56,8 @@ export function printLembarDisposisi(item: SuratItem): void {
     return;
   }
 
-  const qrSvg = buildVerificationMatrixSvg(`${item.jenis}-${item.id}-${item.nomorSurat}`);
+  const directUrl = `${window.location.origin}/?open=${encodeURIComponent(`${item.jenis}-${item.id}`)}`;
+  const qrSvg = generateQrSvg(directUrl, 84);
   const disposisiRows = (item.disposisi ?? [])
     .map(
       (d, idx) => `
@@ -252,14 +254,15 @@ export function printLabelOrdner(items: SuratItem[], title = 'Label Ordner Arsip
 
   const cards = items
     .map((item) => {
-      const qrSvg = buildVerificationMatrixSvg(`${item.jenis}-${item.id}-${item.nomorAgenda || item.nomorSurat}`);
+      const directUrl = `${window.location.origin}/?open=${encodeURIComponent(`${item.jenis}-${item.id}`)}`;
+      const qrSvg = generateQrSvg(directUrl, 96);
       const badgeBg = item.jenis === 'masuk' ? '#dbeafe' : '#e0e7ff';
       const badgeText = item.jenis === 'masuk' ? '#1d4ed8' : '#4338ca';
       const pihakLabel = item.jenis === 'masuk' ? 'Dari' : 'Kepada';
       const pihak = item.jenis === 'masuk' ? item.asalPengirim : item.tujuanSurat;
       return `
         <div class="label-card">
-          <div class="label-qr">${qrSvg}</div>
+          <div class="label-qr">${qrSvg}<div class="scan-hint">Scan Arsip</div></div>
           <div class="label-body">
             <div class="label-top">
               <span class="badge" style="background:${badgeBg};color:${badgeText};">
@@ -298,7 +301,8 @@ export function printLabelOrdner(items: SuratItem[], title = 'Label Ordner Arsip
     .btn-print { padding: 8px 14px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .label-card { border: 1.5px dashed #94a3b8; border-radius: 10px; padding: 10px; display: flex; gap: 10px; align-items: center; page-break-inside: avoid; }
-    .label-qr { flex-shrink: 0; padding: 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+    .label-qr { flex-shrink: 0; padding: 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; text-align: center; }
+    .scan-hint { font-size: 8px; font-weight: 700; color: #475569; margin-top: 2px; letter-spacing: 0.2px; }
     .label-body { flex: 1; min-width: 0; }
     .label-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
     .badge { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.4px; }
@@ -319,7 +323,7 @@ export function printLabelOrdner(items: SuratItem[], title = 'Label Ordner Arsip
   <div class="toolbar">
     <div>
       <h1>${escapeHtml(title)}</h1>
-      <p>${items.length} label siap potong &amp; tempel di ordner/map rak fisik</p>
+      <p>${items.length} label dengan QR Code asli — scan pakai kamera HP untuk langsung membuka arsip &amp; lampiran</p>
     </div>
     <button class="btn-print" onclick="window.print()">Cetak Label</button>
   </div>
