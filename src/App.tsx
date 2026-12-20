@@ -41,7 +41,38 @@ import {
 import { apiFetch, ApiError, type ApiErrorKind } from './lib/api';
 import { uploadLampiran } from './lib/documents';
 import { buatDisposisi } from './lib/disposisi';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, type AppViewKey } from './components/Sidebar';
+import { Topbar } from './components/Topbar';
+import { DashboardPaperless } from './components/DashboardPaperless';
+import { AttributesView, type AttributeTab } from './components/AttributesView';
+import { TasksView } from './components/TasksView';
+import { TrashView } from './components/TrashView';
+import { ShareLinksView } from './components/ShareLinksView';
+import { SettingsView } from './components/SettingsView';
+import {
+  DEFAULT_SAVED_VIEWS,
+  applySettingsToDocument,
+  appendTask,
+  formatTanggalId,
+  loadSettings,
+  loadShareLinks,
+  loadSuratTagMap,
+  loadTags,
+  loadTasks,
+  loadTrash,
+  saveSettings,
+  saveShareLinks,
+  saveSuratTagMap,
+  saveTags,
+  saveTasks,
+  saveTrash,
+  type AppSettings,
+  type SavedViewItem,
+  type ShareLinkItem,
+  type TagItem,
+  type TaskLogItem,
+  type TrashRecord,
+} from './lib/paperless';
 import { SuratTable } from './components/SuratTable';
 import { LanInfoModal } from './components/LanInfoModal';
 import { AnalyticsView } from './components/AnalyticsView';
@@ -273,12 +304,34 @@ export default function App() {
   // Tab & Filters (dideklarasikan sebelum effect yang menggunakannya)
   // -----------------------------------------------------------------------
   const [activeTab, setActiveTab] = useState<'semua' | 'masuk' | 'keluar'>('semua');
-  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'grid' | 'detail'>('grid');
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState(false);
   const [isLanModalOpen, setIsLanModalOpen] = useState(false);
-  /** Tampilan aktif: daftar surat (default), Audit Log (admin, 2H-5),
-   *  atau Dashboard Pemimpin (pimpinan, 2H-7). */
-  const [activeView, setActiveView] = useState<'beranda' | 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard'>('beranda');
+  const [activeView, setActiveView] = useState<AppViewKey>('beranda');
+  const [activeSavedViewId, setActiveSavedViewId] = useState<string | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [tags, setTags] = useState<TagItem[]>(() => loadTags());
+  const [suratTagMap, setSuratTagMap] = useState<Record<string, string[]>>(() => loadSuratTagMap());
+  const [shareLinks, setShareLinks] = useState<ShareLinkItem[]>(() => loadShareLinks());
+  const [tasks, setTasks] = useState<TaskLogItem[]>(() => loadTasks());
+  const [trashItems, setTrashItems] = useState<TrashRecord[]>(() => loadTrash());
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    applySettingsToDocument(settings);
+    saveSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedKategori, setSelectedKategori] = useState('');
   const [filterTipeTtd, setFilterTipeTtd] = useState('');
@@ -1001,149 +1054,229 @@ export default function App() {
   // Role-based UI (Phase 2H-6: tulis hanya admin; pimpinan & petugas legacy
   // read-only). UI hiding BUKAN keamanan — backend tetap menjalankan
   // requireRole pada setiap request tulis.
-  const canWrite = user !== null && user.role === 'admin';
+  const canWrite = user !== null && (user.role === 'admin' || user.role === 'petugas');
+  const isAdmin = user !== null && user.role === 'admin';
+  const allLoadedItems = useMemo(() => [...masukItems, ...keluarItems], [masukItems, keluarItems]);
+  const pendingDisposisiCount = useMemo(
+    () => masukItems.filter((s) => s.statusDisposisi !== 'Selesai Ditindaklanjuti').length,
+    [masukItems]
+  );
+
+  const savedViews = DEFAULT_SAVED_VIEWS;
+  const savedViewCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const sv of savedViews) {
+      counts[sv.id] = allLoadedItems.filter((s) => {
+        if (sv.filterStatus === 'pending_disposisi') {
+          return s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti';
+        }
+        if (sv.filterKategori && s.kategori !== sv.filterKategori) return false;
+        if (sv.filterTag) {
+          const matchAuto =
+            (sv.filterTag === 'Penting' && (s.sifatSurat === 'Penting' || s.sifatSurat === 'Segera')) ||
+            (sv.filterTag === 'Disposisi' && s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti');
+          if (!matchAuto) return false;
+        }
+        return true;
+      }).length;
+    }
+    return counts;
+  }, [allLoadedItems, savedViews]);
+
+  const activeSavedView = useMemo(
+    () => (activeSavedViewId ? savedViews.find((v) => v.id === activeSavedViewId) || null : null),
+    [activeSavedViewId, savedViews]
+  );
+
+  const displayedDocItems = useMemo(() => {
+    if (!activeSavedView) return visibleItems;
+    return allLoadedItems.filter((s) => {
+      if (activeSavedView.filterStatus === 'pending_disposisi') {
+        return s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti';
+      }
+      if (activeSavedView.filterKategori && s.kategori !== activeSavedView.filterKategori) return false;
+      if (activeSavedView.filterTag) {
+        const matchAuto =
+          (activeSavedView.filterTag === 'Penting' && (s.sifatSurat === 'Penting' || s.sifatSurat === 'Segera')) ||
+          (activeSavedView.filterTag === 'Disposisi' && s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti');
+        if (!matchAuto) return false;
+      }
+      return true;
+    });
+  }, [activeSavedView, visibleItems, allLoadedItems]);
+
+  const handleNavigateView = (next: AppViewKey) => {
+    if (next === 'surat') {
+      setActiveSavedViewId(null);
+      setActiveTab('semua');
+    }
+    setActiveView(next);
+  };
+
+  const handleSelectSavedView = (sv: SavedViewItem) => {
+    setActiveSavedViewId(sv.id);
+    setViewMode(sv.defaultMode);
+    setActiveView('surat');
+  };
+
+  const handleAddTag = (tag: Omit<TagItem, 'id'>) => {
+    const next = [...tags, { ...tag, id: `tag-${Date.now()}` }];
+    setTags(next);
+    saveTags(next);
+  };
+
+  const handleDeleteTag = (id: string) => {
+    const next = tags.filter((t) => t.id !== id);
+    setTags(next);
+    saveTags(next);
+  };
+
+  const handleCreateShareLink = (data: Omit<ShareLinkItem, 'id' | 'slug' | 'createdAt' | 'hits'>) => {
+    const next: ShareLinkItem[] = [
+      {
+        ...data,
+        id: `sh-${Date.now()}`,
+        slug: Math.random().toString(36).slice(2, 8),
+        createdAt: new Date().toISOString(),
+        hits: 0,
+      },
+      ...shareLinks,
+    ];
+    setShareLinks(next);
+    saveShareLinks(next);
+  };
+
+  const handleRevokeShareLink = (id: string) => {
+    const next = shareLinks.filter((l) => l.id !== id);
+    setShareLinks(next);
+    saveShareLinks(next);
+  };
+
+  const handleDismissTask = (id: string) => {
+    const next = tasks.filter((t) => t.id !== id);
+    setTasks(next);
+    saveTasks(next);
+  };
+
+  const handleDismissAllTasks = () => {
+    setTasks([]);
+    saveTasks([]);
+  };
+
+  const handleRestoreTrash = (ids: string[]) => {
+    const next = trashItems.filter((t) => !ids.includes(t.id));
+    setTrashItems(next);
+    saveTrash(next);
+  };
+
+  const handleDeleteTrashPermanent = (ids: string[]) => {
+    const next = trashItems.filter((t) => !ids.includes(t.id));
+    setTrashItems(next);
+    saveTrash(next);
+  };
+
+  const handleEmptyTrash = () => {
+    setTrashItems([]);
+    saveTrash([]);
+  };
+
+  const attrTab: AttributeTab =
+    activeView === 'attr_koresponden'
+      ? 'koresponden'
+      : activeView === 'attr_jenis'
+        ? 'jenis'
+        : activeView === 'attr_ordner'
+          ? 'ordner'
+          : 'label';
+
+  const docHeading = activeSavedView
+    ? activeSavedView.title
+    : activeTab === 'masuk'
+      ? 'Surat Masuk'
+      : activeTab === 'keluar'
+        ? 'Surat Keluar'
+        : 'Dokumen';
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col">
+    <div className="min-h-screen font-sans flex flex-col" style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
       {!authChecked ? (
-        <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin mr-2 text-blue-600" />
+        <div className="min-h-screen flex items-center justify-center text-sm" style={{ color: 'var(--text-muted)' }}>
+          <Loader2 className="w-5 h-5 animate-spin mr-2 text-brand" />
           Memeriksa sesi login...
         </div>
       ) : !user ? (
         <LoginForm onLogin={handleLogin} notice={authNotice} />
       ) : (
-        <div className="min-h-screen flex bg-gradient-to-br from-slate-100 via-blue-50/45 to-teal-50/35">
-          {/* Sidebar Navigasi Kiri */}
-          <Sidebar
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            activeView={activeView}
-            setActiveView={setActiveView}
-            items={[...masukItems, ...keluarItems]}
-            visibleItems={visibleItems}
-            masukCount={pagination.total}
-            keluarCount={keluarPagination.total}
-            nonTteCount={nonTteTotal ?? 0}
+        <div className="min-h-screen flex flex-col">
+          <Topbar
             user={user}
+            searchQuery={searchQuery}
+            onSearchChange={(val) => setSearchQuery(val)}
+            onSearchSubmit={() => {
+              setActiveSavedViewId(null);
+              setActiveView('surat');
+            }}
+            onOpenUpload={() => handleOpenTambahModal('masuk')}
+            onOpenMobileMenu={() => setIsSidebarOpenMobile(true)}
+            onGoDashboard={() => setActiveView('beranda')}
+            onOpenLan={() => setIsLanModalOpen(true)}
+            onOpenSettings={() => setActiveView('settings')}
+            onToggleDarkMode={() => setSettings((prev) => ({ ...prev, darkMode: !prev.darkMode }))}
+            darkMode={settings.darkMode}
+            pendingCount={pendingDisposisiCount}
             onLogout={handleLogout}
-            onOpenRancanganModal={() => setIsRancanganModalOpen(true)}
-            onOpenLanModal={() => setIsLanModalOpen(true)}
-            onOpenBackupModal={() => setIsBackupModalOpen(true)}
+            searchInputRef={searchInputRef}
+          />
+
+          <Sidebar
+            activeView={activeView}
+            activeSavedViewId={activeSavedViewId}
+            savedViews={savedViews}
+            savedViewCounts={savedViewCounts}
+            onNavigateView={handleNavigateView}
+            onSelectSavedView={handleSelectSavedView}
+            user={user}
+            settings={settings}
+            onToggleSlim={() => setSettings((prev) => ({ ...prev, slimSidebar: !prev.slimSidebar }))}
+            tasksCount={isAdmin ? tasks.length : tasks.filter((t) => t.ownerUsername === user.username || t.sumber === 'Sistem').length}
+            trashCount={trashItems.length}
+            shareCount={shareLinks.length}
             needsMonthlyBackup={lastBackupMonth !== new Date().toISOString().slice(0, 7)}
+            onOpenBackupModal={() => setIsBackupModalOpen(true)}
+            onOpenLanModal={() => setIsLanModalOpen(true)}
             isOpenMobile={isSidebarOpenMobile}
             onCloseMobile={() => setIsSidebarOpenMobile(false)}
           />
 
-          <div className="flex-1 flex flex-col min-w-0">
-            {/* Compact Top Action Bar */}
-            <header className="bg-white/80 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsSidebarOpenMobile(true)}
-                  className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
-                  aria-label="Buka menu navigasi"
-                >
-                  <Menu className="w-5 h-5" />
-                </button>
-                <div>
-                  <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                    {activeView === 'beranda'
-                      ? 'Beranda'
-                      : activeView === 'analytics'
-                      ? 'Analitik & Grafik Arsip'
-                      : activeView === 'users'
-                        ? 'Kelola Pengguna Sistem'
-                        : activeView === 'audit'
-                          ? 'Audit Log Aktivitas'
-                          : activeView === 'dashboard'
-                        ? 'Dashboard Pimpinan'
-                        : activeTab === 'semua'
-                          ? 'Semua Arsip Surat'
-                          : activeTab === 'masuk'
-                            ? 'Arsip Surat Masuk'
-                            : 'Arsip Surat Keluar'}
-                  </h1>
-
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {activeView === 'surat' && (
-                  <button
-                    type="button"
-                    onClick={() => printBukuAgenda(visibleItems, 'Buku Agenda Arsip Surat')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-lg border border-slate-300 transition-colors"
-                    title="Cetak Buku Agenda resmi dari daftar surat saat ini"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-slate-600" />
-                    <span className="hidden sm:inline">Cetak Agenda</span>
-                  </button>
-                )}
-
-                {activeView === 'surat' && canWrite && (
-                  <>
-                    <button
-                      id="btn-tambah-surat-masuk"
-                      onClick={() => handleOpenTambahModal('masuk')}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-xs"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Surat Masuk</span>
-                    </button>
-                    <button
-                      id="btn-tambah-surat-keluar"
-                      onClick={() => handleOpenTambahModal('keluar')}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shadow-xs"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Surat Keluar</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </header>
-
-            <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`${activeView}-${activeTab}-${viewMode}`}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-5"
-                >
+          <main
+            className={`flex-1 pt-[58px] transition-[margin] duration-150 ${
+              settings.slimSidebar ? 'lg:ml-[60px]' : 'lg:ml-[264px]'
+            }`}
+          >
+            <div className="w-full px-4 sm:px-7 py-6 space-y-5">
               {activeView === 'beranda' ? (
-                <BerandaView
+                <DashboardPaperless
                   user={user}
-                  items={[...masukItems, ...keluarItems]}
-                  loading={masukStatus === 'loading' || keluarStatus === 'loading'}
+                  items={allLoadedItems}
                   totalMasuk={totalMasuk}
                   totalKeluar={totalKeluar}
                   totalNonTte={totalNonTTE}
-                  canWrite={canWrite}
-                  needsMonthlyBackup={lastBackupMonth !== new Date().toISOString().slice(0, 7)}
+                  dateFormat={settings.dateFormat}
+                  tags={tags}
+                  suratTagMap={suratTagMap}
                   onOpenDetail={handleSelectDetail}
-                  onNavigate={(tab) => {
-                    setActiveTab(tab);
-                    setActiveView('surat');
-                  }}
-                  onTambah={handleOpenTambahModal}
-                  onOpenAnalytics={() => setActiveView('analytics')}
-                  onPrintAgenda={() => printBukuAgenda([...masukItems, ...keluarItems], 'Buku Agenda Arsip Surat')}
-                  onExportCsv={() => exportToCSV([...masukItems, ...keluarItems], `rekap_arsip_surat_${new Date().toISOString().slice(0, 10)}`)}
-                  onPrintLabel={() => printLabelOrdner([...masukItems, ...keluarItems], 'Label Ordner Arsip Surat')}
-                  onOpenBackup={() => setIsBackupModalOpen(true)}
-                  onOpenLan={() => setIsLanModalOpen(true)}
-                  onOpenUsers={user.role === 'admin' ? () => setActiveView('users') : undefined}
-                  onOpenAudit={user.role === 'admin' ? () => setActiveView('audit') : undefined}
-                  onOpenDashboard={user.role === 'pimpinan' ? () => setActiveView('dashboard') : undefined}
+                  onOpenUpload={() => handleOpenTambahModal('masuk')}
+                  onOpenAllDocs={() => handleNavigateView('surat')}
+                  onOpenDisposisiView={() => handleSelectSavedView(savedViews[0])}
+                  onExportCsv={() =>
+                    exportToCSV(allLoadedItems, `rekap_arsip_surat_${new Date().toISOString().slice(0, 10)}`)
+                  }
+                  onPrintAgenda={() => printBukuAgenda(allLoadedItems, 'Buku Agenda Arsip Surat')}
+                  onPrintQr={(item) => printLabelOrdner([item], `Label QR ${item.nomorSurat}`)}
                 />
               ) : activeView === 'analytics' ? (
-                <AnalyticsView items={[...masukItems, ...keluarItems]} />
-              ) : activeView === 'users' && user.role === 'admin' ? (
+                <AnalyticsView items={allLoadedItems} />
+              ) : activeView === 'users' && isAdmin ? (
                 <UserManagementView
                   currentUserId={user.id}
                   onSessionExpired={handleSessionExpired}
@@ -1152,62 +1285,167 @@ export default function App() {
                 <DashboardPimpinan
                   onNavigate={(tab) => {
                     setActiveTab(tab);
+                    setActiveSavedViewId(null);
                     setActiveView('surat');
                   }}
                   onSessionExpired={handleSessionExpired}
                 />
-              ) : activeView === 'audit' && user.role === 'admin' ? (
+              ) : activeView === 'audit' && isAdmin ? (
                 <AuditLogView onSessionExpired={handleSessionExpired} />
+              ) : ['attr_label', 'attr_koresponden', 'attr_jenis', 'attr_ordner'].includes(activeView) ? (
+                <AttributesView
+                  activeTab={attrTab}
+                  onChangeTab={(t) =>
+                    setActiveView(
+                      t === 'koresponden'
+                        ? 'attr_koresponden'
+                        : t === 'jenis'
+                          ? 'attr_jenis'
+                          : t === 'ordner'
+                            ? 'attr_ordner'
+                            : 'attr_label'
+                    )
+                  }
+                  items={allLoadedItems}
+                  tags={tags}
+                  suratTagMap={suratTagMap}
+                  isAdmin={isAdmin}
+                  onAddTag={handleAddTag}
+                  onDeleteTag={handleDeleteTag}
+                  onFilterDocs={({ q, kategori }) => {
+                    setActiveSavedViewId(null);
+                    if (q !== undefined) setSearchQuery(q);
+                    if (kategori !== undefined) setSelectedKategori(kategori);
+                    setActiveView('surat');
+                  }}
+                />
+              ) : activeView === 'share' ? (
+                <ShareLinksView
+                  links={shareLinks}
+                  items={allLoadedItems}
+                  onCreate={handleCreateShareLink}
+                  onRevoke={handleRevokeShareLink}
+                />
+              ) : activeView === 'tasks' ? (
+                <TasksView
+                  tasks={tasks}
+                  isAdmin={isAdmin}
+                  currentUsername={user.username}
+                  autoRefresh={settings.autoRefreshTasks}
+                  onToggleAutoRefresh={(next) => setSettings((prev) => ({ ...prev, autoRefreshTasks: next }))}
+                  onDismissOne={handleDismissTask}
+                  onDismissAll={handleDismissAllTasks}
+                />
+              ) : activeView === 'trash' && isAdmin ? (
+                <TrashView
+                  items={trashItems}
+                  onRestore={handleRestoreTrash}
+                  onDeletePermanent={handleDeleteTrashPermanent}
+                  onEmptyTrash={handleEmptyTrash}
+                />
+              ) : activeView === 'settings' && isAdmin ? (
+                <SettingsView
+                  settings={settings}
+                  onUpdate={(next) => setSettings(next)}
+                  onSaved={() => {
+                    setFlash('Pengaturan tampilan berhasil disimpan.');
+                    setFlashIsError(false);
+                  }}
+                />
               ) : (
                 <>
-                  {/* Modern Quick Stat Cards */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="bg-gradient-to-br from-white to-blue-50/60 p-4 rounded-2xl border border-blue-200/70 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/25">
-                        <Inbox className="w-5 h-5" />
+                  {/* Dokumen & Saved View Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-[28px] font-semibold tracking-tight">{docHeading}</h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* View Mode Switcher */}
+                      <div
+                        className="inline-flex rounded-md border overflow-hidden"
+                        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('table')}
+                          title="Daftar"
+                          className={`h-[36px] px-3 inline-flex items-center gap-1.5 text-[13px] border-r ${
+                            viewMode === 'table' ? 'text-white font-semibold' : 'hover:bg-black/5'
+                          }`}
+                          style={{
+                            borderColor: 'var(--border)',
+                            backgroundColor: viewMode === 'table' ? 'var(--brand)' : 'transparent',
+                          }}
+                        >
+                          <Table2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('grid')}
+                          title="Kartu"
+                          className={`h-[36px] px-3 inline-flex items-center gap-1.5 text-[13px] border-r ${
+                            viewMode === 'grid' ? 'text-white font-semibold' : 'hover:bg-black/5'
+                          }`}
+                          style={{
+                            borderColor: 'var(--border)',
+                            backgroundColor: viewMode === 'grid' ? 'var(--brand)' : 'transparent',
+                          }}
+                        >
+                          <LayoutGrid className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('detail')}
+                          title="Rinci"
+                          className={`h-[36px] px-3 inline-flex items-center gap-1.5 text-[13px] ${
+                            viewMode === 'detail' ? 'text-white font-semibold' : 'hover:bg-black/5'
+                          }`}
+                          style={{
+                            backgroundColor: viewMode === 'detail' ? 'var(--brand)' : 'transparent',
+                          }}
+                        >
+                          <BookOpen className="w-4 h-4" />
+                        </button>
                       </div>
-                      <div>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Surat Masuk</span>
-                        <span className="text-xl font-bold text-slate-900"><CountUp value={totalMasuk} /> Dokumen</span>
-                      </div>
-                    </div>
 
-                    <div className="bg-gradient-to-br from-white to-indigo-50/60 p-4 rounded-2xl border border-indigo-200/70 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-indigo-500/25">
-                        <Send className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Surat Keluar</span>
-                        <span className="text-xl font-bold text-slate-900"><CountUp value={totalKeluar} /> Dokumen</span>
-                      </div>
-                    </div>
+                      {isAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              exportToCSV(displayedDocItems, `rekap_${activeSavedViewId || activeTab}_${new Date().toISOString().slice(0, 10)}`)
+                            }
+                            className="h-[36px] px-3 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-black/5"
+                            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
+                          >
+                            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                            <span className="hidden sm:inline">Ekspor Excel</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => printBukuAgenda(displayedDocItems, docHeading)}
+                            className="h-[36px] px-3 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-black/5"
+                            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
+                          >
+                            <Printer className="w-4 h-4" />
+                            <span className="hidden sm:inline">Buku Agenda</span>
+                          </button>
+                        </>
+                      )}
 
-                    <div className="bg-gradient-to-br from-white to-amber-50/80 p-4 rounded-2xl border border-amber-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/25">
-                        <FileCheck className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 block">Surat Non-TTE</span>
-                        <span className="text-xl font-bold text-amber-950"><CountUp value={totalNonTTE} /> Manual</span>
-                      </div>
+                      {canWrite && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenTambahModal(activeTab === 'keluar' ? 'keluar' : 'masuk')}
+                          className="h-[36px] px-3.5 rounded-md text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
+                          style={{ backgroundColor: 'var(--brand)' }}
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Catat Surat</span>
+                        </button>
+                      )}
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsLanModalOpen(true)}
-                      className="bg-gradient-to-br from-white to-emerald-50/70 p-4 rounded-2xl border border-emerald-200/80 hover:border-emerald-400 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center gap-3.5 text-left"
-                    >
-                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/25">
-                        <Wifi className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Jaringan Kantor</span>
-                        <span className="text-xs font-bold text-emerald-700 block mt-0.5">WiFi LAN &rarr;</span>
-                      </div>
-                    </button>
                   </div>
 
-                  {/* Filter and Search Bar */}
+                  {/* Filter Bar */}
                   <FilterBar
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
@@ -1228,157 +1466,152 @@ export default function App() {
                     onResetFilter={handleResetFilters}
                   />
 
-                  {/* Items Table / Grid View */}
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
-                      <div className="flex items-center gap-3">
-                        <span>
-                          Menampilkan <strong>{visibleItems.length}</strong> dari <strong>{listTotal}</strong> surat terarsip
-                        </span>
-                        {searchQuery && (
-                          <span>
-                            Pencarian: <strong className="text-slate-800">"{searchQuery}"</strong>
-                          </span>
-                        )}
-                      </div>
+                  <div className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+                    {displayedDocItems.length} dokumen
+                  </div>
 
-                      <div className="inline-flex items-center rounded-lg bg-white border border-slate-200 p-0.5 shadow-2xs">
-                        <button
-                          type="button"
-                          onClick={() => setViewMode('table')}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                            viewMode === 'table'
-                              ? 'bg-slate-900 text-white'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
+                  {listPanel === 'loading' ? (
+                    <div
+                      className="rounded-lg border p-12 text-center space-y-2"
+                      style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                    >
+                      <Loader2 className="w-7 h-7 animate-spin mx-auto text-brand" />
+                      <p className="text-sm font-medium">Memuat dokumen...</p>
+                    </div>
+                  ) : listPanel === 'error' ? (
+                    <div
+                      className="rounded-lg border border-rose-300 p-10 text-center space-y-3"
+                      style={{ backgroundColor: 'var(--surface)' }}
+                    >
+                      <AlertTriangle className="w-7 h-7 text-rose-500 mx-auto" />
+                      <h3 className="text-sm font-bold">{listError}</h3>
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{hintGagalDaftar(listErrorKind)}</p>
+                      <button
+                        onClick={() => setRefreshTick((t) => t + 1)}
+                        className="px-4 py-2 rounded-md text-xs font-semibold text-white"
+                        style={{ backgroundColor: 'var(--brand)' }}
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : displayedDocItems.length === 0 ? (
+                    <div
+                      className="rounded-lg border p-12 text-center space-y-3"
+                      style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                    >
+                      <FolderSearch className="w-8 h-8 mx-auto opacity-40" />
+                      <h3 className="text-sm font-semibold">Tidak ada dokumen yang sesuai filter</h3>
+                      <button
+                        onClick={() => {
+                          setActiveSavedViewId(null);
+                          handleResetFilters();
+                        }}
+                        className="px-4 py-2 rounded-md text-xs font-semibold border border-brand text-brand hover:bg-brand-soft"
+                      >
+                        Reset Filter
+                      </button>
+                    </div>
+                  ) : viewMode === 'table' ? (
+                    <SuratTable
+                      items={displayedDocItems}
+                      onSelect={handleSelectDetail}
+                      onPreviewLampiran={(selected) => {
+                        if (selected.lampiran && selected.lampiran.length > 0) {
+                          openPreviewAttachment(selected.lampiran[0].url, selected.lampiran[0].namaFile);
+                        }
+                      }}
+                    />
+                  ) : viewMode === 'detail' ? (
+                    <div className="space-y-3">
+                      {displayedDocItems.map((s) => (
+                        <div
+                          key={`${s.jenis}-${s.id}`}
+                          onClick={() => handleSelectDetail(s)}
+                          className="rounded-lg border p-4 grid grid-cols-1 md:grid-cols-[120px_minmax(0,1fr)_auto] gap-4 items-center cursor-pointer hover:border-brand transition-colors"
+                          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                         >
-                          <Table2 className="w-3.5 h-3.5" />
-                          <span>Tabel</span>
+                          <div
+                            className="hidden md:flex h-20 rounded border p-2 flex-col gap-1"
+                            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                          >
+                            <div className="h-2 w-2/3 rounded bg-slate-300/80" />
+                            <div className="h-1.5 w-full rounded bg-slate-200/80" />
+                            <div className="h-1.5 w-4/5 rounded bg-slate-200/80" />
+                            <span className="mt-auto self-end text-[9px] font-bold uppercase text-brand">{s.jenis}</span>
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <div className="font-semibold text-[15px] text-brand truncate">
+                              {(s.jenis === 'masuk' ? s.asalPengirim : s.tujuanSurat) || 'Surat'}: {s.perihal}
+                            </div>
+                            <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
+                              {s.nomorSurat} · {s.kategori} · {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, settings.dateFormat)}
+                            </div>
+                            {s.ringkasanIsi && (
+                              <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+                                {s.ringkasanIsi}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {s.jenis === 'masuk' && (
+                              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700">
+                                {s.statusDisposisi || 'Belum Didisposisi'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                      {displayedDocItems.map((item) => (
+                        <SuratCard
+                          key={`${item.jenis}-${item.id}`}
+                          item={item}
+                          onSelect={handleSelectDetail}
+                          onPreviewLampiran={(selected) => {
+                            if (selected.lampiran && selected.lampiran.length > 0) {
+                              openPreviewAttachment(selected.lampiran[0].url, selected.lampiran[0].namaFile);
+                            }
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {!activeSavedView && listPanel === 'ready' && listPagination.total > 0 && (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs"
+                      style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                    >
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        Halaman <strong>{listPage}</strong> dari <strong>{listPagination.totalPages}</strong> — total{' '}
+                        <strong>{listPagination.total}</strong> {listPageLabel}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setListPage((p) => Math.max(1, p - 1))}
+                          disabled={isListLoading || listPage <= 1}
+                          className="px-3 py-1.5 rounded-md border font-medium disabled:opacity-40"
+                          style={{ borderColor: 'var(--border-strong)' }}
+                        >
+                          Sebelumnya
                         </button>
                         <button
-                          type="button"
-                          onClick={() => setViewMode('grid')}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                            viewMode === 'grid'
-                              ? 'bg-slate-900 text-white'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
+                          onClick={() => setListPage((p) => p + 1)}
+                          disabled={isListLoading || listPage >= listPagination.totalPages}
+                          className="px-3 py-1.5 rounded-md border font-medium disabled:opacity-40"
+                          style={{ borderColor: 'var(--border-strong)' }}
                         >
-                          <LayoutGrid className="w-3.5 h-3.5" />
-                          <span>Kartu</span>
+                          Selanjutnya
                         </button>
                       </div>
                     </div>
-
-                    {listPanel === 'loading' ? (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-                        <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
-                        <p className="text-sm font-semibold text-slate-700">Memuat surat...</p>
-                        <p className="text-xs text-slate-400">Mohon tunggu sebentar.</p>
-                      </div>
-                    ) : listPanel === 'error' ? (
-                      <div className="bg-white rounded-2xl border border-rose-200 p-10 text-center space-y-3">
-                        <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
-                        <h3 className="text-sm font-bold text-slate-800">{listError}</h3>
-                        <p className="text-xs text-slate-500">{hintGagalDaftar(listErrorKind)}</p>
-                        <button
-                          onClick={() => setRefreshTick(t => t + 1)}
-                          className="px-4 py-2 bg-blue-50 text-blue-600 font-semibold text-xs rounded-lg hover:bg-blue-100 transition-colors"
-                        >
-                          Coba lagi
-                        </button>
-                      </div>
-                    ) : visibleItems.length === 0 ? (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                          <FolderSearch className="w-6 h-6" />
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-800">
-                          Tidak ada surat yang sesuai dengan kriteria pencarian
-                        </h3>
-                        <p className="text-xs text-slate-500 max-w-md mx-auto">
-                          Coba gunakan kata kunci umum atau periksa filter yang aktif.
-                        </p>
-                        <button
-                          onClick={handleResetFilters}
-                          className="px-4 py-2 bg-blue-50 text-blue-600 font-semibold text-xs rounded-lg hover:bg-blue-100 transition-colors"
-                        >
-                          Reset Semua Filter
-                        </button>
-                      </div>
-                    ) : viewMode === 'table' ? (
-                      <SuratTable
-                        items={visibleItems}
-                        onSelect={handleSelectDetail}
-                        onPreviewLampiran={(selected) => {
-                          if (selected.lampiran && selected.lampiran.length > 0) {
-                            openPreviewAttachment(
-                              selected.lampiran[0].url,
-                              selected.lampiran[0].namaFile
-                            );
-                          }
-                        }}
-                      />
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {visibleItems.map((item) => (
-                          <SuratCard
-                            key={`${item.jenis}-${item.id}`}
-                            item={item}
-                            onSelect={handleSelectDetail}
-                            onPreviewLampiran={(selected) => {
-                              if (selected.lampiran && selected.lampiran.length > 0) {
-                                openPreviewAttachment(
-                                  selected.lampiran[0].url,
-                                  selected.lampiran[0].namaFile
-                                );
-                              }
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Pagination server-side */}
-                    {listPanel === 'ready' && listPagination.total > 0 && (
-                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs rounded-2xl px-4 py-3 text-xs">
-                        <span className="text-slate-500">
-                          Halaman <strong className="text-slate-800">{listPage}</strong> dari{' '}
-                          <strong>{listPagination.totalPages}</strong> — total{' '}
-                          <strong>{listPagination.total}</strong> {listPageLabel}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setListPage(p => Math.max(1, p - 1))}
-                            disabled={isListLoading || listPage <= 1}
-                            className="px-3 py-1.5 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            Sebelumnya
-                          </button>
-                          <button
-                            onClick={() => setListPage(p => p + 1)}
-                            disabled={isListLoading || listPage >= listPagination.totalPages}
-                            className="px-3 py-1.5 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            Selanjutnya
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </>
               )}
-                </motion.div>
-              </AnimatePresence>
-            </main>
-
-            <footer className="bg-white/75 backdrop-blur-md border-t border-slate-200/80 py-3.5 mt-8 text-xs text-slate-500">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-                <span>© {new Date().getFullYear()} SI-ARSIP · Sistem Pengarsipan Surat Operasional</span>
-                <span className="text-slate-400">Akses jaringan internal kantor</span>
-              </div>
-            </footer>
-          </div>
+            </div>
+          </main>
 
           {/* Modals */}
           <ModalDetailSurat

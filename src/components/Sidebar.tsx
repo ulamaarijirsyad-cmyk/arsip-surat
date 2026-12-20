@@ -1,362 +1,461 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Home,
   FileText,
   Inbox,
-  Send,
+  Star,
+  Calendar,
   Layers,
-  Wifi,
-  Printer,
-  Download,
-  User,
-  LogOut,
-  X,
-  Building2,
-  ShieldAlert,
-  BarChart3,
+  Tag,
   Users,
-  QrCode,
+  Hash,
+  Folder,
+  Link2,
+  ListChecks,
+  Trash2,
+  ShieldAlert,
+  Wifi,
+  Settings,
+  ChevronsLeft,
+  ChevronsRight,
+  BarChart3,
   Archive,
-  Home,
+  X,
 } from 'lucide-react';
-import { AuthUser, SuratItem } from '../types';
-import { exportToCSV } from '../mockData';
-import { printBukuAgenda, printLabelOrdner } from '../lib/printDisposisi';
+import { AuthUser } from '../types';
+import { AppSettings, SavedViewItem } from '../lib/paperless';
+
+export type AppViewKey =
+  | 'beranda'
+  | 'surat'
+  | 'analytics'
+  | 'dashboard'
+  | 'users'
+  | 'audit'
+  | 'attr_label'
+  | 'attr_koresponden'
+  | 'attr_jenis'
+  | 'attr_ordner'
+  | 'share'
+  | 'tasks'
+  | 'trash'
+  | 'settings';
 
 interface SidebarProps {
-  activeTab: 'semua' | 'masuk' | 'keluar';
-  setActiveTab: (tab: 'semua' | 'masuk' | 'keluar') => void;
-  activeView: 'beranda' | 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard';
-  setActiveView: (view: 'beranda' | 'surat' | 'analytics' | 'users' | 'audit' | 'dashboard') => void;
-  items: SuratItem[];
-  visibleItems: SuratItem[];
-  masukCount: number;
-  keluarCount: number;
-  nonTteCount: number;
-  user: AuthUser | null;
-  onLogout: () => void;
-  onOpenRancanganModal?: () => void;
-  onOpenLanModal: () => void;
-  onOpenBackupModal?: () => void;
+  activeView: AppViewKey;
+  activeSavedViewId: string | null;
+  savedViews: SavedViewItem[];
+  savedViewCounts: Record<string, number>;
+  onNavigateView: (view: AppViewKey) => void;
+  onSelectSavedView: (sv: SavedViewItem) => void;
+  user: AuthUser;
+  settings: AppSettings;
+  onToggleSlim: () => void;
+  tasksCount: number;
+  trashCount: number;
+  shareCount: number;
   needsMonthlyBackup?: boolean;
+  onOpenBackupModal?: () => void;
+  onOpenLanModal: () => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  activeTab,
-  setActiveTab,
   activeView,
-  setActiveView,
-  items,
-  visibleItems,
-  masukCount,
-  keluarCount,
-  nonTteCount,
+  activeSavedViewId,
+  savedViews,
+  savedViewCounts,
+  onNavigateView,
+  onSelectSavedView,
   user,
-  onLogout,
-  onOpenLanModal,
-  onOpenBackupModal,
+  settings,
+  onToggleSlim,
+  tasksCount,
+  trashCount,
+  shareCount,
   needsMonthlyBackup = false,
+  onOpenBackupModal,
+  onOpenLanModal,
   isOpenMobile,
   onCloseMobile,
 }) => {
-  const handleSelectTab = (tab: 'semua' | 'masuk' | 'keluar') => {
-    setActiveTab(tab);
-    setActiveView('surat');
-    onCloseMobile();
+  const [attrOpen, setAttrOpen] = useState(true);
+  const slim = settings.slimSidebar;
+  const isAdmin = user.role === 'admin';
+  const isPimpinan = user.role === 'pimpinan';
+
+  const navBtnClass = (isActive: boolean, isSub = false) =>
+    `w-full flex items-center ${slim ? 'justify-center px-0 py-2.5' : isSub ? 'pl-8 pr-3 py-2' : 'px-3 py-2.5'} gap-3 rounded-[7px] text-[13.8px] font-medium transition-colors whitespace-nowrap ${
+      isActive ? '' : 'hover:bg-white/8'
+    }`;
+
+  const navBtnStyle = (isActive: boolean): React.CSSProperties =>
+    isActive
+      ? {
+          backgroundColor: 'color-mix(in srgb, var(--brand) 26%, transparent)',
+          color: 'color-mix(in srgb, var(--brand) 52%, #86efac)',
+          fontWeight: 600,
+        }
+      : { color: 'var(--sidebar-text)' };
+
+  const badge = (count: number) =>
+    !slim && count >= 0 ? (
+      <span className="ml-1.5 text-[11px] font-semibold leading-tight px-[7px] py-[1px] rounded-full bg-white/12 text-slate-300">
+        {count}
+      </span>
+    ) : null;
+
+  const isInAttr = ['attr_label', 'attr_koresponden', 'attr_jenis', 'attr_ordner'].includes(activeView);
+
+  const savedIcon = (id: string) => {
+    if (id === 'disposisi') return <Inbox className="w-[17px] h-[17px] shrink-0" />;
+    if (id === 'penting') return <Star className="w-[17px] h-[17px] shrink-0" />;
+    return <Calendar className="w-[17px] h-[17px] shrink-0" />;
   };
 
-  const navContent = (
-    <div className="flex flex-col h-full bg-slate-900 text-slate-200 w-64 select-none">
-      {/* Brand */}
-      <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center min-w-0">
-          <img
-            src="/siarsip-banner-dark.png"
-            alt="SI-ARSIP"
-            className="h-9 w-auto object-contain"
-          />
-        </div>
+  const navBody = (
+    <div
+      className="flex flex-col h-full border-r select-none transition-[width] duration-150"
+      style={{
+        width: slim ? 60 : 264,
+        backgroundColor: 'var(--sidebar-bg)',
+        borderColor: 'var(--sidebar-border)',
+        color: 'var(--sidebar-text)',
+      }}
+    >
+      {/* Mobile close header */}
+      <div className="lg:hidden flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--sidebar-border)' }}>
+        <span className="font-bold text-white text-sm">SI-ARSIP</span>
         <button
+          type="button"
           onClick={onCloseMobile}
-          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-          aria-label="Tutup menu"
+          className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Navigation */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-        <div>
-          <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Arsip Surat
-          </p>
-          <nav className="space-y-1">
-            <button
-              onClick={() => {
-                setActiveView('beranda');
-                onCloseMobile();
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView === 'beranda'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <Home className="w-4 h-4" />
-              <span>Beranda</span>
-            </button>
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+        <button
+          type="button"
+          onClick={() => {
+            onNavigateView('beranda');
+            onCloseMobile();
+          }}
+          className={navBtnClass(activeView === 'beranda')}
+          style={navBtnStyle(activeView === 'beranda')}
+          title="Dasbor"
+        >
+          <Home className="w-[17px] h-[17px] shrink-0" />
+          {!slim && <span>Dasbor</span>}
+        </button>
 
-            <button
-              onClick={() => handleSelectTab('semua')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView === 'surat' && activeTab === 'semua'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Layers className="w-4 h-4" />
-                <span>Semua Surat</span>
-              </span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-200 font-mono">
-                {masukCount + keluarCount}
-              </span>
-            </button>
+        <button
+          type="button"
+          onClick={() => {
+            onNavigateView('surat');
+            onCloseMobile();
+          }}
+          className={navBtnClass(activeView === 'surat' && !activeSavedViewId)}
+          style={navBtnStyle(activeView === 'surat' && !activeSavedViewId)}
+          title="Dokumen"
+        >
+          <FileText className="w-[17px] h-[17px] shrink-0" />
+          {!slim && <span>Dokumen</span>}
+        </button>
 
-            <button
-              onClick={() => handleSelectTab('masuk')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView === 'surat' && activeTab === 'masuk'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Inbox className="w-4 h-4" />
-                <span>Surat Masuk</span>
-              </span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-200 font-mono">
-                {masukCount}
-              </span>
-            </button>
-
-            <button
-              onClick={() => handleSelectTab('keluar')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView === 'surat' && activeTab === 'keluar'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Send className="w-4 h-4" />
-                <span>Surat Keluar</span>
-              </span>
-              <span className="flex items-center gap-1">
-                {nonTteCount > 0 && (
-                  <span
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 font-bold"
-                    title="Non-TTE / Manual"
+        {/* TAMPILAN DISIMPAN */}
+        {settings.showSavedViewsInSidebar && (
+          <div className="pt-4">
+            {!slim && (
+              <div className="px-3 pb-2 text-[10.5px] font-bold uppercase tracking-[0.75px]" style={{ color: 'var(--sidebar-muted)' }}>
+                Tampilan Disimpan
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {savedViews.map((sv) => {
+                const active = activeView === 'surat' && activeSavedViewId === sv.id;
+                return (
+                  <button
+                    key={sv.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectSavedView(sv);
+                      onCloseMobile();
+                    }}
+                    className={navBtnClass(active)}
+                    style={navBtnStyle(active)}
+                    title={sv.title}
                   >
-                    {nonTteCount}
-                  </span>
-                )}
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-200 font-mono">
-                  {keluarCount}
-                </span>
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveView('analytics');
-                onCloseMobile();
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                activeView === 'analytics'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <BarChart3 className="w-4 h-4 text-sky-400" />
-              <span>Analitik &amp; Grafik</span>
-            </button>
-
-            {user?.role === 'pimpinan' && (
-              <button
-                onClick={() => {
-                  setActiveView('dashboard');
-                  onCloseMobile();
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                  activeView === 'dashboard'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <BarChart3 className="w-4 h-4" />
-                <span>Dashboard Pimpinan</span>
-              </button>
-            )}
-
-            {user?.role === 'admin' && (
-              <>
-              <button
-                onClick={() => {
-                  setActiveView('users');
-                  onCloseMobile();
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                  activeView === 'users'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>Kelola Pengguna</span>
-              </button>
-              <button
-                onClick={() => {
-                  setActiveView('audit');
-                  onCloseMobile();
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                  activeView === 'audit'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <ShieldAlert className="w-4 h-4" />
-                <span>Audit Log</span>
-              </button>
-              </>
-            )}
-          </nav>
-        </div>
-
-        <div>
-          <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Laporan &amp; Utilitas
-          </p>
-          <div className="space-y-1">
-            <button
-              onClick={() => {
-                printBukuAgenda(visibleItems, 'Buku Agenda Arsip Surat');
-                onCloseMobile();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-            >
-              <Printer className="w-4 h-4 text-sky-400" />
-              <span>Cetak Buku Agenda</span>
-            </button>
-
-            <button
-              onClick={() => {
-                exportToCSV(items, `rekap_arsip_surat_${new Date().toISOString().slice(0, 10)}`);
-                onCloseMobile();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-            >
-              <Download className="w-4 h-4 text-emerald-400" />
-              <span>Ekspor Excel (.csv)</span>
-            </button>
-
-            <button
-              onClick={() => {
-                printLabelOrdner(visibleItems, 'Label Ordner Arsip Surat');
-                onCloseMobile();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-            >
-              <QrCode className="w-4 h-4 text-violet-400" />
-              <span>Cetak Label / QR Ordner</span>
-            </button>
-
-            {user?.role === 'admin' && (
-            <button
-              onClick={() => {
-                onOpenBackupModal?.();
-                onCloseMobile();
-              }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-            >
-              <span className="flex items-center gap-2.5">
-                <Archive className="w-4 h-4 text-amber-400" />
-                <span>Backup Bulanan</span>
-              </span>
-              {needsMonthlyBackup && (
-                <span
-                  className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"
-                  title="Belum backup bulan ini"
-                />
-              )}
-            </button>
-            )}
-
-            <button
-              onClick={() => {
-                onOpenLanModal();
-                onCloseMobile();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-            >
-              <Wifi className="w-4 h-4 text-emerald-400" />
-              <span>Akses WiFi Kantor (LAN)</span>
-            </button>
-
-          </div>
-        </div>
-      </div>
-
-      {/* Status LAN & User Profile */}
-      <div className="p-3 border-t border-slate-800 space-y-2.5 bg-slate-950/40">
-        <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-          <span className="truncate">Mode LAN Kantor </span>
-        </div>
-
-        {user && (
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-blue-400 shrink-0">
-                <User className="w-3.5 h-3.5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-white truncate">
-                  {user.full_name || user.username}
-                </div>
-                <div className="text-[10px] uppercase tracking-wider text-blue-300 font-semibold">
-                  {user.role}
-                </div>
-              </div>
+                    {savedIcon(sv.id)}
+                    {!slim && (
+                      <span className="truncate">{sv.title}</span>
+                    )}
+                    {badge(savedViewCounts[sv.id] ?? 0)}
+                  </button>
+                );
+              })}
             </div>
-            <button
-              onClick={onLogout}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-slate-800 transition-colors"
-              title="Keluar"
-              aria-label="Keluar"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         )}
+
+        {/* KELOLA */}
+        <div className="pt-4">
+          {!slim && (
+            <div className="px-3 pb-2 text-[10.5px] font-bold uppercase tracking-[0.75px]" style={{ color: 'var(--sidebar-muted)' }}>
+              Kelola
+            </div>
+          )}
+
+          <div className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                onNavigateView('attr_label');
+                onCloseMobile();
+              }}
+              className={navBtnClass(isInAttr)}
+              style={navBtnStyle(isInAttr)}
+              title="Atribut"
+            >
+              <Layers className="w-[17px] h-[17px] shrink-0" />
+              {!slim && (
+                <>
+                  <span>Atribut</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAttrOpen((v) => !v);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.stopPropagation();
+                        setAttrOpen((v) => !v);
+                      }
+                    }}
+                    className="ml-auto w-[18px] h-[18px] rounded-full border border-white/20 flex items-center justify-center text-xs leading-none hover:bg-white/10"
+                    style={{ color: 'var(--sidebar-muted)' }}
+                  >
+                    {attrOpen ? '−' : '+'}
+                  </span>
+                </>
+              )}
+            </button>
+
+            {!slim && attrOpen && (
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => { onNavigateView('attr_label'); onCloseMobile(); }}
+                  className={navBtnClass(activeView === 'attr_label', true)}
+                  style={navBtnStyle(activeView === 'attr_label')}
+                >
+                  <Tag className="w-[15.5px] h-[15.5px] shrink-0" />
+                  <span>Label</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onNavigateView('attr_koresponden'); onCloseMobile(); }}
+                  className={navBtnClass(activeView === 'attr_koresponden', true)}
+                  style={navBtnStyle(activeView === 'attr_koresponden')}
+                >
+                  <Users className="w-[15.5px] h-[15.5px] shrink-0" />
+                  <span>Koresponden</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onNavigateView('attr_jenis'); onCloseMobile(); }}
+                  className={navBtnClass(activeView === 'attr_jenis', true)}
+                  style={navBtnStyle(activeView === 'attr_jenis')}
+                >
+                  <Hash className="w-[15.5px] h-[15.5px] shrink-0" />
+                  <span>Jenis Surat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onNavigateView('attr_ordner'); onCloseMobile(); }}
+                  className={navBtnClass(activeView === 'attr_ordner', true)}
+                  style={navBtnStyle(activeView === 'attr_ordner')}
+                >
+                  <Folder className="w-[15.5px] h-[15.5px] shrink-0" />
+                  <span>Lokasi Ordner</span>
+                </button>
+              </div>
+            )}
+
+            {settings.showShareLinksInSidebar && (
+              <button
+                type="button"
+                onClick={() => { onNavigateView('share'); onCloseMobile(); }}
+                className={navBtnClass(activeView === 'share')}
+                style={navBtnStyle(activeView === 'share')}
+                title="Share Links"
+              >
+                <Link2 className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Share Links</span>}
+                {badge(shareCount)}
+              </button>
+            )}
+
+            {/* Tasks visible for both Petugas & Admin */}
+            <button
+              type="button"
+              onClick={() => { onNavigateView('tasks'); onCloseMobile(); }}
+              className={navBtnClass(activeView === 'tasks')}
+              style={navBtnStyle(activeView === 'tasks')}
+              title="Tasks"
+            >
+              <ListChecks className="w-[17px] h-[17px] shrink-0" />
+              {!slim && <span>Tasks</span>}
+              {badge(tasksCount)}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { onNavigateView('analytics'); onCloseMobile(); }}
+              className={navBtnClass(activeView === 'analytics')}
+              style={navBtnStyle(activeView === 'analytics')}
+              title="Analitik"
+            >
+              <BarChart3 className="w-[17px] h-[17px] shrink-0" />
+              {!slim && <span>Analitik</span>}
+            </button>
+
+            {isPimpinan && (
+              <button
+                type="button"
+                onClick={() => { onNavigateView('dashboard'); onCloseMobile(); }}
+                className={navBtnClass(activeView === 'dashboard')}
+                style={navBtnStyle(activeView === 'dashboard')}
+                title="Dashboard Pimpinan"
+              >
+                <BarChart3 className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Dashboard Pimpinan</span>}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ADMINISTRASI — Khusus Admin */}
+        {isAdmin && (
+          <div className="pt-4">
+            {!slim && (
+              <div className="px-3 pb-2 text-[10.5px] font-bold uppercase tracking-[0.75px]" style={{ color: 'var(--sidebar-muted)' }}>
+                Administrasi
+              </div>
+            )}
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => { onNavigateView('users'); onCloseMobile(); }}
+                className={navBtnClass(activeView === 'users')}
+                style={navBtnStyle(activeView === 'users')}
+                title="Kelola Pengguna"
+              >
+                <Users className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Kelola Pengguna</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { onNavigateView('audit'); onCloseMobile(); }}
+                className={navBtnClass(activeView === 'audit')}
+                style={navBtnStyle(activeView === 'audit')}
+                title="Audit Log"
+              >
+                <ShieldAlert className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Audit Log</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { onNavigateView('trash'); onCloseMobile(); }}
+                className={navBtnClass(activeView === 'trash')}
+                style={navBtnStyle(activeView === 'trash')}
+                title="Sampah"
+              >
+                <Trash2 className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Sampah</span>}
+                {badge(trashCount)}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { onOpenBackupModal?.(); onCloseMobile(); }}
+                className={navBtnClass(false)}
+                style={navBtnStyle(false)}
+                title="Backup Bulanan"
+              >
+                <Archive className="w-[17px] h-[17px] shrink-0" />
+                {!slim && (
+                  <>
+                    <span>Backup Bulanan</span>
+                    {needsMonthlyBackup && (
+                      <span className="ml-auto w-2 h-2 rounded-full bg-amber-400" title="Belum backup bulan ini" />
+                    )}
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { onOpenLanModal(); onCloseMobile(); }}
+                className={navBtnClass(false)}
+                style={navBtnStyle(false)}
+                title="Akses WiFi (LAN)"
+              >
+                <Wifi className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Akses WiFi (LAN)</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { onNavigateView('settings'); onCloseMobile(); }}
+                className={navBtnClass(activeView === 'settings')}
+                style={navBtnStyle(activeView === 'settings')}
+                title="Pengaturan"
+              >
+                <Settings className="w-[17px] h-[17px] shrink-0" />
+                {!slim && <span>Pengaturan</span>}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer collapse button */}
+      <div
+        className="border-t px-3 py-2.5 flex items-center justify-between gap-2 shrink-0"
+        style={{ borderColor: 'var(--sidebar-border)' }}
+      >
+        {!slim && (
+          <div className="text-[11px] leading-snug truncate" style={{ color: 'var(--sidebar-muted)' }}>
+            SI-ARSIP v16
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onToggleSlim}
+          className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center border border-white/10 hover:bg-white/10 transition-colors ml-auto"
+          title={slim ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          style={{ color: 'var(--sidebar-text)' }}
+        >
+          {slim ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
+        </button>
       </div>
     </div>
   );
 
   return (
     <>
-      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{navContent}</aside>
-
+      <aside className="hidden lg:block fixed top-[58px] left-0 bottom-0 z-30">{navBody}</aside>
       {isOpenMobile && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
-            onClick={onCloseMobile}
-          />
-          <div className="relative z-10 h-full">{navContent}</div>
+          <div className="fixed inset-0 bg-black/55" onClick={onCloseMobile} />
+          <div className="relative z-10 h-full">{navBody}</div>
         </div>
       )}
     </>
