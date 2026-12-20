@@ -80,17 +80,13 @@ export const Topbar: React.FC<TopbarProps> = ({
       <button
         type="button"
         onClick={onGoDashboard}
-        className="flex items-center gap-2.5 lg:w-[238px] shrink-0 text-left py-1 px-1 rounded-md hover:bg-white/10 transition-colors"
+        className="flex items-center lg:w-[238px] shrink-0 text-left py-1 px-1.5 rounded-md hover:bg-white/10 transition-colors"
       >
-        <div className="w-8 h-8 rounded-md bg-white/20 border border-white/30 flex items-center justify-center font-extrabold text-xs tracking-tight">
-          SA
-        </div>
-        <div className="hidden sm:block leading-tight min-w-0">
-          <div className="font-bold text-[15px] tracking-wide truncate">SI-ARSIP</div>
-          <div className="text-[10px] text-white/80 tracking-wider truncate">
-            ARSIP SURAT OPERASIONAL
-          </div>
-        </div>
+        <img
+          src="/siarsip-banner-dark.png"
+          alt="SI-ARSIP"
+          className="h-9 w-auto object-contain select-none"
+        />
       </button>
 
       {/* Center Search + Upload */}

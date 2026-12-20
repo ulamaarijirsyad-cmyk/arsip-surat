@@ -89,7 +89,12 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-semibold tracking-tight">Dasbor</h1>
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="text-[28px] font-semibold tracking-tight">Dasbor</h1>
+          <span className="text-[14.5px]" style={{ color: 'var(--text-muted)' }}>
+            Halo {user.full_name || user.username}, selamat datang ke SI-ARSIP
+          </span>
+        </div>
         {isAdmin && (
           <div className="flex items-center gap-2">
             <button

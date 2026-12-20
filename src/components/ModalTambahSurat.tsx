@@ -366,9 +366,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                   ? `Ubah Surat ${jenis === 'masuk' ? 'Masuk' : 'Keluar'}`
                   : `Pencatatan ${jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar (Non-TTE / TTE)'}`}
               </h2>
-              <p className="text-xs text-slate-500">
-                Data disimpan langsung di pangkalan arsip lokal ruangan
-              </p>
+
             </div>
           </div>
           <button 
@@ -404,7 +402,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 setFileError('');
               }}
               className={`flex-1 py-1.5 rounded-md font-semibold text-xs flex items-center justify-center gap-2 transition-all ${
-                jenis === 'masuk' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+                jenis === 'masuk' ? 'bg-white text-brand shadow-xs' : 'text-slate-600'
               }`}
             >
               <Inbox className="w-3.5 h-3.5" />
@@ -421,7 +419,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 setFileError('');
               }}
               className={`flex-1 py-1.5 rounded-md font-semibold text-xs flex items-center justify-center gap-2 transition-all ${
-                jenis === 'keluar' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+                jenis === 'keluar' ? 'bg-white text-brand shadow-xs' : 'text-slate-600'
               }`}
             >
               <Send className="w-3.5 h-3.5" />
