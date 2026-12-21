@@ -38,6 +38,8 @@ interface ModalTambahSuratProps {
    * tidak membuat surat baru). Error DILEMPAR seperti onSave.
    */
   onUbah: (editedItem: SuratItem) => void | Promise<void>;
+  /** Pindah ke modal Unggah Massal (1 file = 1 surat) jika user memilih >= 2 file. */
+  onSwitchToBatch?: (files: File[], targetJenis: JenisSurat) => void;
 }
 
 export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
@@ -47,7 +49,8 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   items,
   onSave,
   editItem,
-  onUbah
+  onUbah,
+  onSwitchToBatch
 }) => {
   // Semua hook dideklarasikan SEBELUM conditional return (aturan React Hooks).
   const [jenis, setJenis] = useState<JenisSurat>(defaultJenis);
@@ -221,6 +224,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
         if (extracted.tanggalSurat) setTanggalSurat(extracted.tanggalSurat);
         if (extracted.perihal && !perihal) setPerihal(extracted.perihal);
         if (extracted.asalPengirim && !asalPengirim) setAsalPengirim(extracted.asalPengirim);
+        if (extracted.kategori) setKategori(extracted.kategori);
         if (extracted.ringkasan && !ringkasanIsi) setRingkasanIsi(extracted.ringkasan);
         setOcrNotice(
           validNew.length > 1
@@ -560,8 +564,8 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 value={tujuanSurat}
                 onChange={(e) => setTujuanSurat(e.target.value)}
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:ring-2 focus:ring-blue-500"
-                placeholder={jenis === 'masuk' ? 'Cth: Bpk. Rudito / Seksi Terkait' : 'Cth: Camat Ungaran Barat / UDINUS'}
-                required
+                placeholder={jenis === 'masuk' ? 'Opsional — Cth: Bpk. Rudito / Seksi Terkait' : 'Cth: Camat Ungaran Barat / UDINUS'}
+                required={jenis === 'keluar'}
               />
             </div>
           </div>
@@ -685,6 +689,31 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
                 Maks. 5 MB per file • PDF, JPG/JPEG, PNG
               </span>
             </div>
+
+            {lampiranList.length >= 2 && onSwitchToBatch && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+                <div className="flex items-start gap-2 min-w-0 flex-1">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                  <span>
+                    Di formulir ini, semua <strong>{lampiranList.length} file</strong> akan digabung menjadi lampiran dalam <strong>1 surat</strong>. Ingin setiap file jadi 1 surat terpisah?
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const files = lampiranList
+                      .map((l) => l.file)
+                      .filter((f): f is File => f instanceof File);
+                    handleClose();
+                    onSwitchToBatch(files, jenis);
+                  }}
+                  className="px-3 py-1.5 rounded-md text-white font-semibold shrink-0 transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: 'var(--brand)' }}
+                >
+                  Pecah jadi Unggah Massal
+                </button>
+              </div>
+            )}
 
             {fileError && (
               <div className="flex items-start gap-2 px-3 py-2 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700">

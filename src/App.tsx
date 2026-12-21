@@ -24,7 +24,8 @@ import {
   LayoutGrid,
   Table2,
   Printer,
-  Wifi
+  Wifi,
+  Upload
 } from 'lucide-react';
 import {
   SuratItem,
@@ -84,6 +85,7 @@ import { DashboardPimpinan } from './components/DashboardPimpinan';
 import { FilterBar } from './components/FilterBar';
 import { SuratCard } from './components/SuratCard';
 import { ModalTambahSurat } from './components/ModalTambahSurat';
+import { BatchUploadModal } from './components/BatchUploadModal';
 import { ModalDetailSurat } from './components/ModalDetailSurat';
 import { RancanganCapstoneModal } from './components/RancanganCapstoneModal';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
@@ -691,6 +693,8 @@ export default function App() {
   // Modals & notifikasi
   // -----------------------------------------------------------------------
   const [isTambahModalOpen, setIsTambahModalOpen] = useState(false);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [batchInitialFiles, setBatchInitialFiles] = useState<File[]>([]);
   const [defaultJenisTambah, setDefaultJenisTambah] = useState<JenisSurat>('masuk');
   // Surat Masuk yang sedang DIUBAH (mode edit modal tambah) — null = mode tambah.
   const [editingItem, setEditingItem] = useState<SuratItem | null>(null);
@@ -1432,15 +1436,31 @@ export default function App() {
                       )}
 
                       {canWrite && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenTambahModal(activeTab === 'keluar' ? 'keluar' : 'masuk')}
-                          className="h-[36px] px-3.5 rounded-md text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
-                          style={{ backgroundColor: 'var(--brand)' }}
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Catat Surat</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDefaultJenisTambah(activeTab === 'keluar' ? 'keluar' : 'masuk');
+                              setBatchInitialFiles([]);
+                              setIsBatchModalOpen(true);
+                            }}
+                            className="h-[36px] px-3 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-black/5"
+                            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
+                            title="Unggah banyak file sekaligus (1 file = 1 surat terpisah)"
+                          >
+                            <Upload className="w-4 h-4 text-brand" />
+                            <span className="hidden sm:inline">Unggah Massal</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenTambahModal(activeTab === 'keluar' ? 'keluar' : 'masuk')}
+                            className="h-[36px] px-3.5 rounded-md text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
+                            style={{ backgroundColor: 'var(--brand)' }}
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Catat Surat</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -1639,6 +1659,41 @@ export default function App() {
             onSave={handleSaveSurat}
             editItem={editingItem}
             onUbah={handleUbahSurat}
+            onSwitchToBatch={(files, targetJenis) => {
+              setDefaultJenisTambah(targetJenis);
+              setBatchInitialFiles(files);
+              setIsBatchModalOpen(true);
+            }}
+          />
+
+          <BatchUploadModal
+            isOpen={isBatchModalOpen}
+            onClose={() => {
+              setIsBatchModalOpen(false);
+              setBatchInitialFiles([]);
+            }}
+            defaultJenis={defaultJenisTambah}
+            initialFiles={batchInitialFiles}
+            ownerUsername={user.username}
+            onTasksChange={(next) => setTasks(next)}
+            onComplete={({ created, failed }) => {
+              setPage(1);
+              setKeluarPage(1);
+              setRefreshTick((t) => t + 1);
+              if (created > 0 && failed === 0) {
+                showFlash(`${created} file berhasil diarsipkan sebagai ${created} surat terpisah.`);
+              } else if (created > 0 && failed > 0) {
+                showFlash(`${created} surat berhasil, ${failed} gagal. Cek rincian di menu Tasks.`, true);
+              } else if (failed > 0) {
+                showFlash(`Gagal mengunggah ${failed} file. Cek rincian di menu Tasks.`, true);
+              }
+            }}
+            onOpenTasks={() => {
+              setIsBatchModalOpen(false);
+              setBatchInitialFiles([]);
+              setActiveView('tasks');
+            }}
+            onUnauthorized={handleSessionExpired}
           />
 
           <RancanganCapstoneModal

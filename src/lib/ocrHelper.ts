@@ -1,8 +1,11 @@
+import { KategoriSurat } from '../types';
+
 export interface ExtractedSuratMetadata {
   nomorSurat?: string;
   tanggalSurat?: string; // YYYY-MM-DD
   perihal?: string;
   asalPengirim?: string;
+  kategori?: KategoriSurat;
   ringkasan?: string;
   fieldsFound: number;
   note: string;
@@ -23,6 +26,16 @@ const BULAN_MAP: Record<string, string> = {
   nopember: '11',
   desember: '12',
 };
+
+const VALID_KATEGORI: KategoriSurat[] = [
+  'Undangan',
+  'Permohonan',
+  'Pemberitahuan',
+  'Laporan',
+  'Keputusan',
+  'Surat Tugas',
+  'Lainnya',
+];
 
 interface TesseractGlobal {
   recognize: (
@@ -114,37 +127,77 @@ function parseIndonesianDate(text: string): string | undefined {
   return undefined;
 }
 
+function detectKategori(rawText: string, fileName: string, perihal?: string): KategoriSurat | undefined {
+  const explicitMatch = rawText.match(
+    /Kategori\s*[:\-]\s*(Surat\s+Tugas|Undangan|Permohonan|Pemberitahuan|Laporan|Keputusan|Lainnya)/i
+  );
+  if (explicitMatch) {
+    const normalized = explicitMatch[1].replace(/\s+/g, ' ').trim().toLowerCase();
+    const found = VALID_KATEGORI.find((k) => k.toLowerCase() === normalized);
+    if (found) return found;
+  }
+
+  const haystack = `${perihal || ''} ${fileName.replace(/[_-]+/g, ' ')} ${rawText.slice(0, 260)}`.toLowerCase();
+  if (/\bsurat\s+tugas\b/.test(haystack)) return 'Surat Tugas';
+  if (/\bundangan\b|\brakor\b|\brapat\b|\bupacara\b|\bsosialisasi\b/.test(haystack)) return 'Undangan';
+  if (/\bpermohonan\b|\bmohon\b|\bpengajuan\b/.test(haystack)) return 'Permohonan';
+  if (/\bpemberitahuan\b|\bedaran\b|\bpengumuman\b|\bcuti\b/.test(haystack)) return 'Pemberitahuan';
+  if (/\blaporan\b|\binventaris\b|\brekap\b|\baudit\b|\bkearsipan\b|\bbackup\b/.test(haystack)) return 'Laporan';
+  if (/\bkeputusan\b|\bsk\b|\bjadwal\s+piket\b/.test(haystack)) return 'Keputusan';
+  return undefined;
+}
+
 function parseSuratFields(rawText: string, fileName: string): Omit<ExtractedSuratMetadata, 'fieldsFound' | 'note'> {
-  const combinedSource = `${rawText}\n${fileName.replace(/[_]+/g, ' ')}`;
+  const cleanText = rawText.replace(/\s+/g, ' ').trim();
+  const combinedSource = `${cleanText}\n${fileName.replace(/[_]+/g, ' ')}`;
 
   const nomorMatch =
-    rawText.match(/(?:Nomor|No\.?)\s*[:\-]\s*([A-Z0-9./-]{4,60})/i) ||
+    cleanText.match(/(?:Nomor|No\.?)\s*[:\-]\s*([A-Z0-9./-]{4,60})/i) ||
     combinedSource.match(/\b(\d{2,4}\/[A-Z0-9.-]{2,20}\/[A-Z0-9./-]{2,20})\b/i);
 
   const tanggalSurat = parseIndonesianDate(combinedSource);
 
-  const perihalMatch = rawText.match(
-    /(?:Perihal|Hal)\s*[:\-]\s*([^\n]{5,140}?)(?=\s+(?:Kepada|Yth|Dengan|Lampiran|Sifat|$))/i
+  const perihalMatch = cleanText.match(
+    /(?:Perihal|Hal)\s*[:\-]\s*(.+?)(?=\s+(?:Kepada|Yth|Dengan|Lampiran|Sifat|Demikian|Kategori|Isi|Catatan|$))/i
+  );
+  const perihalCleaned = perihalMatch?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 140);
+
+  // Prioritaskan baris eksplisit "Pengirim :" atau "Dari :" agar tidak salah
+  // menangkap teks kop surat seperti "DINAS UJI COBA - SI-ARSIP Nomor".
+  const explicitPengirimMatch = cleanText.match(
+    /(?:Pengirim|Dari|Asal(?:\s+Instansi)?)\s*[:\-]\s*(.+?)(?=\s+(?:Tujuan|Kepada|Yth|Kategori|Perihal|Hal|Tanggal|Sifat|Lampiran|Dengan|$))/i
   );
 
-  const instansiMatch = rawText.match(
-    /((?:PEMERINTAH|DINAS|BADAN|UPPD|SAMSAT|KEMENTERIAN|KECAMATAN|BAPENDA)[A-Z0-9\s.,-]{4,80})/i
-  );
+  let asalPengirim = explicitPengirimMatch?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 80);
 
-  const ringkasan =
-    rawText.trim().length > 20 ? rawText.replace(/\s+/g, ' ').trim().slice(0, 180) : undefined;
+  if (!asalPengirim) {
+    const instansiMatch = cleanText.match(
+      /((?:PEMERINTAH|DINAS|BADAN|UPPD|SAMSAT|KEMENTERIAN|KECAMATAN|BAPENDA)[A-Z0-9\s.,-]{4,70})/i
+    );
+    const candidate = instansiMatch?.[1]
+      ?.replace(/\s+(?:Nomor|No\.?|Tanggal|Perihal|Hal)\b.*$/i, '')
+      .trim();
+    if (candidate && candidate.length >= 4) {
+      asalPengirim = candidate;
+    }
+  }
+
+  const kategori = detectKategori(cleanText, fileName, perihalCleaned);
+
+  const ringkasan = cleanText.length > 20 ? cleanText.slice(0, 180) : undefined;
 
   return {
     nomorSurat: nomorMatch?.[1]?.trim(),
     tanggalSurat,
-    perihal: perihalMatch?.[1]?.trim(),
-    asalPengirim: instansiMatch?.[1]?.trim(),
+    perihal: perihalCleaned,
+    asalPengirim,
+    kategori,
     ringkasan,
   };
 }
 
 /**
- * Ekstrak metadata surat dinas Indonesia (Nomor, Tanggal, Perihal, Instansi):
+ * Ekstrak metadata surat dinas Indonesia (Nomor, Tanggal, Perihal, Instansi, Kategori):
  * - PDF ber-teks: diekstrak instan secara lokal/offline.
  * - Foto/Gambar (JPG/PNG): menggunakan OCR Tesseract.js di browser.
  */
@@ -176,9 +229,11 @@ export async function extractSuratMetadataFromFile(
       rawText = res.data.text || '';
       usedImageOcr = true;
     } catch {
+      const fallback = parseSuratFields('', file.name);
       return {
-        fieldsFound: 0,
-        note: 'Mesin OCR gambar tidak dapat dimuat (mode offline/LAN). Silakan isi detail surat secara manual.',
+        ...fallback,
+        fieldsFound: fallback.kategori ? 1 : 0,
+        note: 'Mesin OCR gambar tidak dapat dimuat (mode offline/LAN). Metadata diambil dari nama file.',
       };
     }
   }
@@ -189,6 +244,7 @@ export async function extractSuratMetadataFromFile(
     parsed.tanggalSurat,
     parsed.perihal,
     parsed.asalPengirim,
+    parsed.kategori,
   ].filter(Boolean).length;
 
   let note = '';
