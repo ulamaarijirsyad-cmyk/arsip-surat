@@ -743,6 +743,12 @@ export default function App() {
     setIsTambahModalOpen(true);
   };
 
+  const handleOpenBatchModal = (jenis: JenisSurat = 'masuk', files: File[] = []) => {
+    setDefaultJenisTambah(jenis);
+    setBatchInitialFiles(files);
+    setIsBatchModalOpen(true);
+  };
+
   const handleSaveSurat = async (newItem: SuratItem) => {
     if (newItem.jenis === 'masuk') {
       // Kirim HANYA field bisnis — created_by/id/dates server yang menentukan.
@@ -1220,7 +1226,7 @@ export default function App() {
               setActiveSavedViewId(null);
               setActiveView('surat');
             }}
-            onOpenUpload={() => handleOpenTambahModal('masuk')}
+            onOpenUpload={() => handleOpenBatchModal('masuk')}
             onOpenMobileMenu={() => setIsSidebarOpenMobile(true)}
             onGoDashboard={() => setActiveView('beranda')}
             onOpenLan={() => setIsLanModalOpen(true)}
@@ -1269,7 +1275,7 @@ export default function App() {
                   tags={tags}
                   suratTagMap={suratTagMap}
                   onOpenDetail={handleSelectDetail}
-                  onOpenUpload={() => handleOpenTambahModal('masuk')}
+                  onOpenUpload={() => handleOpenBatchModal('masuk')}
                   onOpenAllDocs={() => handleNavigateView('surat')}
                   onOpenDisposisiView={() => handleSelectSavedView(savedViews[0])}
                   onExportCsv={() =>

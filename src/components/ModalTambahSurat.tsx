@@ -85,6 +85,8 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   const [fileError, setFileError] = useState('');
   const [ocrNotice, setOcrNotice] = useState('');
   const [isDragging, setIsDragging] = useState(false);
+  // Default TRUE: kalau user memilih >= 2 file di form ini, jangan diam-diam digabung jadi 1 surat.
+  const [mergeAsSingleLetter, setMergeAsSingleLetter] = useState(false);
   const keepOpenRef = useRef(false);
 
   // Status penyimpanan (mencegah double-submit & menampilkan error API).
@@ -130,6 +132,7 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
     setInstruksiDisposisi('');
     setSifatSurat('Biasa');
     setLampiranList([]);
+    setMergeAsSingleLetter(false);
     setFileError('');
     setOcrNotice('');
     setSaveError('');
@@ -265,6 +268,18 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving || savingRef.current) return;
+
+    // Jika user memilih >= 2 file dan belum memilih gabung, otomatis arahkan ke Unggah Massal (1 file = 1 surat).
+    if (!isEditMode && lampiranList.length >= 2 && onSwitchToBatch && !mergeAsSingleLetter) {
+      const files = lampiranList
+        .map((l) => l.file)
+        .filter((f): f is File => f instanceof File);
+      if (files.length >= 2) {
+        handleClose();
+        onSwitchToBatch(files, jenis);
+        return;
+      }
+    }
 
     if (!nomorSurat.trim() || !perihal.trim()) {
       alert('Mohon isi Nomor Surat dan Perihal terlebih dahulu.');
@@ -691,27 +706,42 @@ export const ModalTambahSurat: React.FC<ModalTambahSuratProps> = ({
             </div>
 
             {lampiranList.length >= 2 && onSwitchToBatch && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
-                <div className="flex items-start gap-2 min-w-0 flex-1">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
-                  <span>
-                    Di formulir ini, semua <strong>{lampiranList.length} file</strong> akan digabung menjadi lampiran dalam <strong>1 surat</strong>. Ingin setiap file jadi 1 surat terpisah?
-                  </span>
+              <div className="px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                    <Sparkles className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                    <span>
+                      {mergeAsSingleLetter ? (
+                        <>Mode gabung aktif: semua <strong>{lampiranList.length} file</strong> akan disimpan sebagai lampiran dalam <strong>1 surat</strong>.</>
+                      ) : (
+                        <>Mode pisah aktif (default): <strong>{lampiranList.length} file</strong> akan otomatis dipecah jadi <strong>{lampiranList.length} surat terpisah</strong> saat disimpan.</>
+                      )}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const files = lampiranList
+                        .map((l) => l.file)
+                        .filter((f): f is File => f instanceof File);
+                      handleClose();
+                      onSwitchToBatch(files, jenis);
+                    }}
+                    className="px-3 py-1.5 rounded-md text-white font-semibold shrink-0 transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: 'var(--brand)' }}
+                  >
+                    Buka Antrean ({lampiranList.length})
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const files = lampiranList
-                      .map((l) => l.file)
-                      .filter((f): f is File => f instanceof File);
-                    handleClose();
-                    onSwitchToBatch(files, jenis);
-                  }}
-                  className="px-3 py-1.5 rounded-md text-white font-semibold shrink-0 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: 'var(--brand)' }}
-                >
-                  Pecah jadi Unggah Massal
-                </button>
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[11px] font-medium text-amber-950">
+                  <input
+                    type="checkbox"
+                    checked={mergeAsSingleLetter}
+                    onChange={(e) => setMergeAsSingleLetter(e.target.checked)}
+                    className="rounded border-amber-400"
+                  />
+                  <span>Gabung semua {lampiranList.length} file ke 1 surat ini saja</span>
+                </label>
               </div>
             )}
 
