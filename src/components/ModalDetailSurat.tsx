@@ -21,7 +21,8 @@ import {
   Trash2,
   Printer,
   Upload,
-  QrCode
+  QrCode,
+  Pencil
 } from 'lucide-react';
 import { SuratItem, DisposisiLog, LampiranDokumen } from '../types';
 import { ApiError, apiFormDataFetch } from '../lib/api';
@@ -49,6 +50,10 @@ interface ModalDetailSuratProps {
    * Penyembunyian tombol BUKAN keamanan — backend tetap memeriksa role.
    */
   canManageLampiran?: boolean;
+  /** true bila role user saat ini boleh mengedit/menghapus surat (admin/petugas). */
+  canManageSurat?: boolean;
+  onEditSurat?: (item: SuratItem) => void;
+  onDeleteSurat?: (item: SuratItem) => void | Promise<void>;
 }
 
 export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
@@ -59,7 +64,10 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
   isLoading = false,
   error = '',
   onRetry,
-  canManageLampiran = false
+  canManageLampiran = false,
+  canManageSurat = false,
+  onEditSurat,
+  onDeleteSurat
 }) => {
   // Semua hook dideklarasikan SEBELUM conditional return agar jumlah
   // hook stabil antar render (mengikuti aturan React Hooks).
@@ -74,6 +82,9 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
   const [aksiBusyId, setAksiBusyId] = useState<string | null>(null);
   const [aksiError, setAksiError] = useState('');
   const [uploadingMore, setUploadingMore] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const lampiranSeqRef = useRef(0);
 
   /**
@@ -87,6 +98,9 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
     setLampiranError('');
     setAksiError('');
     setAksiBusyId(null); // aksi lama milik surat sebelumnya tidak berlaku lagi
+    setConfirmDelete(false);
+    setDeleteError('');
+    setIsDeleting(false);
     if (!target || target.jenis !== 'masuk' || !target.apiSource) {
       setLampiranLoading(false);
       return;
@@ -631,34 +645,107 @@ export const ModalDetailSurat: React.FC<ModalDetailSuratProps> = ({
         )}
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-200 flex items-center justify-between bg-slate-50 rounded-b-2xl">
-          <div className="text-[11px] text-slate-400">
-            ID Sistem: <span className="font-mono">{item.id}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => printLabelOrdner([item], `Label Ordner — ${item.nomorAgenda || item.nomorSurat}`)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-lg transition-colors"
-              title="Cetak label ordner / stiker QR untuk map fisik"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              Cetak Label QR
-            </button>
-            <button
-              type="button"
-              onClick={() => printLembarDisposisi(item)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Cetak Lembar Disposisi
-            </button>
-            <button
-              onClick={onClose}
-              className="px-4 py-1.5 text-xs font-semibold text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors"
-            >
-              Tutup
-            </button>
+        <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 rounded-b-2xl space-y-2">
+          {deleteError && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-lg text-[11px] text-rose-700">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] text-slate-400">
+              ID Sistem: <span className="font-mono">{item.id}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canManageSurat && item.apiSource && onEditSurat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = item;
+                    onClose();
+                    onEditSurat(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors"
+                  title="Ubah data surat ini"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit
+                </button>
+              )}
+
+              {canManageSurat && item.apiSource && onDeleteSurat && (
+                confirmDelete ? (
+                  <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">
+                    <span className="text-[11px] font-semibold text-rose-700">Hapus surat?</span>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setConfirmDelete(false)}
+                      className="px-2 py-0.5 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={async () => {
+                        try {
+                          setIsDeleting(true);
+                          setDeleteError('');
+                          await onDeleteSurat(item);
+                        } catch (err) {
+                          setDeleteError(
+                            err instanceof Error && err.message ? err.message : 'Gagal menghapus surat.'
+                          );
+                          setIsDeleting(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded disabled:opacity-60"
+                    >
+                      {isDeleting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                      Ya, Hapus
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError('');
+                      setConfirmDelete(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                    title="Pindahkan surat ke Sampah"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => printLabelOrdner([item], `Label Ordner — ${item.nomorAgenda || item.nomorSurat}`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-lg transition-colors"
+                title="Cetak label ordner / stiker QR untuk map fisik"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                Cetak Label QR
+              </button>
+              <button
+                type="button"
+                onClick={() => printLembarDisposisi(item)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Cetak Lembar Disposisi
+              </button>
+              <button
+                onClick={onClose}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
         </div>
       </div>

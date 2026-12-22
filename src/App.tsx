@@ -981,9 +981,26 @@ export default function App() {
       if (err instanceof ApiError && err.kind === 'unauthorized') handleSessionExpired();
       throw err;
     }
+    const trashEntry: TrashRecord = {
+      id: `tr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      suratId: item.id,
+      jenis: item.jenis,
+      nomorSurat: item.nomorSurat,
+      perihal: item.perihal,
+      instansi: (item.jenis === 'masuk' ? item.asalPengirim : item.tujuanSurat) || '-',
+      deletedAt: new Date().toISOString(),
+    };
+    const nextTrash = [trashEntry, ...trashItems].slice(0, 200);
+    setTrashItems(nextTrash);
+    saveTrash(nextTrash);
+
     handleCloseDetail();
     setRefreshTick(t => t + 1);
-    showFlash(item.jenis === 'keluar' ? 'Surat keluar berhasil dihapus.' : 'Surat masuk berhasil dihapus.');
+    showFlash(
+      item.jenis === 'keluar'
+        ? 'Surat keluar dipindahkan ke Sampah.'
+        : 'Surat masuk dipindahkan ke Sampah.'
+    );
   };
 
   const handleResetFilters = () => {
