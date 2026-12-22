@@ -101,22 +101,27 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
 
   return (
     <div className="space-y-5">
-      {/* KPI Ringkas Analitik dengan animasi count-up */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] font-semibold tracking-tight">Analitik</h1>
+      </div>
+
+      {/* KPI Ringkas Analitik */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0 }}
-          className="bg-gradient-to-br from-white to-blue-50/70 p-4 rounded-2xl border border-blue-200/70 shadow-sm"
+          className="p-4 rounded-xl border shadow-xs"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
+          <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
             <span className="font-semibold">Total Arsip Terbaca</span>
-            <BarChart3 className="w-4 h-4 text-blue-600" />
+            <BarChart3 className="w-4 h-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="text-2xl font-bold" style={{ color: 'var(--text)' }}>
             <CountUp value={stats.total} />
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
             {stats.masukCount} Masuk · {stats.keluarCount} Keluar
           </div>
         </motion.div>
@@ -125,16 +130,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.06 }}
-          className="bg-gradient-to-br from-white to-emerald-50/70 p-4 rounded-2xl border border-emerald-200/70 shadow-sm"
+          className="p-4 rounded-xl border shadow-xs"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
+          <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
             <span className="font-semibold">Penyelesaian Disposisi</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
-          <div className="text-2xl font-bold text-emerald-700">
+          <div className="text-2xl font-bold text-emerald-500">
             <CountUp value={selesaiPct} suffix="%" />
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
             {stats.dispSelesai} dari {stats.masukCount} surat masuk selesai
           </div>
         </motion.div>
@@ -143,16 +149,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.12 }}
-          className="bg-gradient-to-br from-white to-amber-50/70 p-4 rounded-2xl border border-amber-200/70 shadow-sm"
+          className="p-4 rounded-xl border shadow-xs"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
+          <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
             <span className="font-semibold">Rasio Non-TTE (Basah)</span>
-            <FileCheck className="w-4 h-4 text-amber-600" />
+            <FileCheck className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold text-amber-700">
+          <div className="text-2xl font-bold text-amber-500">
             <CountUp value={nonTtePct} suffix="%" />
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
             {stats.nonTte} dari {stats.keluarCount} surat keluar manual
           </div>
         </motion.div>
@@ -161,16 +168,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.18 }}
-          className="bg-gradient-to-br from-white to-orange-50/80 p-4 rounded-2xl border border-amber-300/80 shadow-sm"
+          className="p-4 rounded-xl border shadow-xs"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center justify-between text-amber-900 text-xs mb-1">
+          <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
             <span className="font-semibold">Melewati SLA (&ge; 2 Hari)</span>
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold text-amber-950">
+          <div className="text-2xl font-bold" style={{ color: 'var(--text)' }}>
             <CountUp value={stats.overdue} />
           </div>
-          <div className="text-[11px] text-amber-800 mt-1">
+          <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
             Surat masuk belum didisposisi
           </div>
         </motion.div>
@@ -178,23 +186,26 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Tren Bulanan (2 kolom) */}
-        <div className="lg:col-span-2 bg-white/90 backdrop-blur-xs p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        {/* Tren Bulanan */}
+        <div
+          className="lg:col-span-2 p-5 rounded-xl border shadow-xs"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
                 Tren Arsip Surat per Bulan
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 Perbandingan volume Surat Masuk vs Surat Keluar
               </p>
             </div>
-            <div className="flex items-center gap-3 text-xs">
-              <span className="inline-flex items-center gap-1.5 text-slate-600">
+            <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+              <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-gradient-to-t from-blue-600 to-cyan-500 inline-block" />
                 Surat Masuk
               </span>
-              <span className="inline-flex items-center gap-1.5 text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-gradient-to-t from-indigo-600 to-violet-500 inline-block" />
                 Surat Keluar
               </span>
@@ -202,11 +213,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
           </div>
 
           {stats.monthlyTrend.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
               Belum ada data tanggal surat untuk ditampilkan pada grafik.
             </div>
           ) : (
-            <div className="h-56 flex items-end justify-around gap-3 pt-4 border-b border-slate-200 px-2">
+            <div
+              className="h-56 flex items-end justify-around gap-3 pt-4 border-b px-2"
+              style={{ borderColor: 'var(--border)' }}
+            >
               {stats.monthlyTrend.map((m, idx) => {
                 const hMasuk = Math.round((m.masuk / maxMonthly) * 160);
                 const hKeluar = Math.round((m.keluar / maxMonthly) * 160);
@@ -214,7 +228,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
                   <div key={m.month} className="flex flex-col items-center gap-2 flex-1 max-w-[90px]">
                     <div className="flex items-end gap-2 h-44">
                       <div className="flex flex-col items-center gap-1">
-                        <span className="text-[10px] font-bold text-blue-700">
+                        <span className="text-[10px] font-bold text-blue-500">
                           <CountUp value={m.masuk} durationMs={700} />
                         </span>
                         <motion.div
@@ -226,7 +240,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
                         />
                       </div>
                       <div className="flex flex-col items-center gap-1">
-                        <span className="text-[10px] font-bold text-indigo-700">
+                        <span className="text-[10px] font-bold text-indigo-400">
                           <CountUp value={m.keluar} durationMs={700} />
                         </span>
                         <motion.div
@@ -238,7 +252,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
                         />
                       </div>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-600 pb-1">{m.label}</span>
+                    <span className="text-[11px] font-semibold pb-1" style={{ color: 'var(--text-muted)' }}>
+                      {m.label}
+                    </span>
                   </div>
                 );
               })}
@@ -247,25 +263,28 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
         </div>
 
         {/* Proporsi TTE vs Manual + Disposisi */}
-        <div className="bg-white/90 backdrop-blur-xs p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+        <div
+          className="p-5 rounded-xl border shadow-xs space-y-5"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
           <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <PieChart className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+              <PieChart className="w-4 h-4 text-indigo-400" />
               <span>Proporsi Surat Keluar</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
               Elektronik (TTE) vs Tanda Tangan Basah
             </p>
           </div>
 
           <div className="space-y-2.5 text-xs">
             <div className="flex justify-between font-medium">
-              <span className="text-emerald-700">TTE (Elektronik)</span>
-              <span className="font-bold text-slate-800">
+              <span className="text-emerald-500">TTE (Elektronik)</span>
+              <span className="font-bold" style={{ color: 'var(--text)' }}>
                 <CountUp value={stats.tte} /> ({ttePct}%)
               </span>
             </div>
-            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--surface-2)' }}>
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${ttePct}%` }}
@@ -275,12 +294,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
             </div>
 
             <div className="flex justify-between font-medium pt-1">
-              <span className="text-amber-700">Manual / Basah (Non-TTE)</span>
-              <span className="font-bold text-slate-800">
+              <span className="text-amber-500">Manual / Basah (Non-TTE)</span>
+              <span className="font-bold" style={{ color: 'var(--text)' }}>
                 <CountUp value={stats.nonTte} /> ({nonTtePct}%)
               </span>
             </div>
-            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--surface-2)' }}>
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${nonTtePct}%` }}
@@ -290,29 +309,31 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 space-y-2.5 text-xs">
-            <div className="font-bold text-slate-800">Status Disposisi Surat Masuk</div>
-            <div className="flex items-center justify-between text-slate-600">
+          <div className="pt-4 border-t space-y-2.5 text-xs" style={{ borderColor: 'var(--border)' }}>
+            <div className="font-bold" style={{ color: 'var(--text)' }}>
+              Status Disposisi Surat Masuk
+            </div>
+            <div className="flex items-center justify-between" style={{ color: 'var(--text-muted)' }}>
               <span className="flex items-center gap-1.5">
-                <Inbox className="w-3.5 h-3.5 text-slate-400" /> Belum Didisposisi
+                <Inbox className="w-3.5 h-3.5 opacity-75" /> Belum Didisposisi
               </span>
-              <span className="font-mono font-bold text-slate-900">
+              <span className="font-mono font-bold" style={{ color: 'var(--text)' }}>
                 <CountUp value={stats.dispBelum} />
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex items-center justify-between" style={{ color: 'var(--text-muted)' }}>
               <span className="flex items-center gap-1.5">
                 <Send className="w-3.5 h-3.5 text-blue-500" /> Diteruskan / Proses
               </span>
-              <span className="font-mono font-bold text-blue-700">
+              <span className="font-mono font-bold text-blue-500">
                 <CountUp value={stats.dispProses} />
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex items-center justify-between" style={{ color: 'var(--text-muted)' }}>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Selesai Ditindaklanjuti
               </span>
-              <span className="font-mono font-bold text-emerald-700">
+              <span className="font-mono font-bold text-emerald-500">
                 <CountUp value={stats.dispSelesai} />
               </span>
             </div>
@@ -321,23 +342,29 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ items }) => {
       </div>
 
       {/* Distribusi Kategori */}
-      <div className="bg-white/90 backdrop-blur-xs p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-        <h2 className="text-sm font-bold text-slate-900 mb-3">Distribusi Kategori Surat</h2>
+      <div
+        className="p-5 rounded-xl border shadow-xs"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
+        <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--text)' }}>
+          Distribusi Kategori Surat
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
           {stats.categories.map(([kategori, count], idx) => {
             const pct = stats.total > 0 ? Math.round((count / stats.total) * 100) : 0;
             return (
               <div
                 key={kategori}
-                className="p-3.5 rounded-xl bg-gradient-to-br from-slate-50 to-blue-50/40 border border-slate-200/80 space-y-2"
+                className="p-3.5 rounded-xl border space-y-2"
+                style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
               >
-                <div className="flex justify-between font-semibold text-slate-800">
+                <div className="flex justify-between font-semibold" style={{ color: 'var(--text)' }}>
                   <span>{kategori}</span>
-                  <span>
+                  <span style={{ color: 'var(--text-muted)' }}>
                     <CountUp value={count} /> ({pct}%)
                   </span>
                 </div>
-                <div className="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border)' }}>
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${pct}%` }}

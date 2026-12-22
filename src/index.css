@@ -49,22 +49,31 @@ body {
 }
 
 /* Override Tailwind surface helpers gently when dark mode is active */
-html[data-theme="dark"] .bg-white {
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/80 {
   background-color: var(--surface) !important;
 }
 html[data-theme="dark"] .bg-slate-50,
-html[data-theme="dark"] .bg-slate-100 {
+html[data-theme="dark"] .bg-slate-50\/80,
+html[data-theme="dark"] .bg-slate-100,
+html[data-theme="dark"] .bg-slate-200\/80 {
   background-color: var(--surface-2) !important;
 }
 html[data-theme="dark"] .text-slate-900,
-html[data-theme="dark"] .text-slate-800 {
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700 {
   color: var(--text) !important;
 }
 html[data-theme="dark"] .text-slate-600,
-html[data-theme="dark"] .text-slate-500 {
+html[data-theme="dark"] .text-slate-500,
+html[data-theme="dark"] .text-slate-400 {
   color: var(--text-muted) !important;
 }
+html[data-theme="dark"] .border-slate-100,
 html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-200\/80,
 html[data-theme="dark"] .border-slate-300 {
   border-color: var(--border) !important;
 }
