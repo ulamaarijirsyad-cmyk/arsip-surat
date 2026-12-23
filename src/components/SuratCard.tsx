@@ -15,6 +15,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { SuratItem } from '../types';
+import { SuratMiniPreview } from './SuratMiniPreview';
 
 interface SuratCardProps {
   item: SuratItem;
@@ -36,12 +37,14 @@ export const SuratCard: React.FC<SuratCardProps> = ({
       transition={{ duration: 0.2 }}
       className="rounded-2xl border hover:border-brand overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
     >
-      {/* Aksen garis atas */}
+      {/* Pratinjau isi file nyata / cuplikan teks */}
       <div
-        className={`h-1 w-full bg-gradient-to-r ${
-          isMasuk ? 'from-blue-600 to-cyan-400' : 'from-indigo-600 to-violet-400'
-        }`}
-      />
+        onClick={() => onSelect(item)}
+        className="relative h-44 w-full border-b cursor-pointer overflow-hidden"
+        style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+      >
+        <SuratMiniPreview item={item} />
+      </div>
 
       <div className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">

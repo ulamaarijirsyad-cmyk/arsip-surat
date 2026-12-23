@@ -168,7 +168,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                     >
                       <div
                         onClick={() => onOpenDetail(s)}
-                        className="relative h-40 border-b cursor-pointer overflow-hidden"
+                        className="relative h-48 border-b cursor-pointer overflow-hidden"
                         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                       >
                         <SuratMiniPreview item={s} />
@@ -287,7 +287,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                       style={{ borderColor: 'var(--border)' }}
                     >
                       <div
-                        className="hidden sm:block w-[96px] h-[112px] shrink-0 rounded border overflow-hidden"
+                        className="hidden sm:block w-[150px] h-[168px] shrink-0 rounded-md border overflow-hidden"
                         style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
                       >
                         <SuratMiniPreview item={s} />

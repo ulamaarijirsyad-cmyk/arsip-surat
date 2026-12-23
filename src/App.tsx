@@ -45,6 +45,7 @@ import { buatDisposisi } from './lib/disposisi';
 import { Sidebar, type AppViewKey } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { DashboardPaperless } from './components/DashboardPaperless';
+import { SuratMiniPreview } from './components/SuratMiniPreview';
 import { AttributesView, type AttributeTab } from './components/AttributesView';
 import { TasksView } from './components/TasksView';
 import { TrashView } from './components/TrashView';
@@ -1604,17 +1605,20 @@ export default function App() {
                         <div
                           key={`${s.jenis}-${s.id}`}
                           onClick={() => handleSelectDetail(s)}
-                          className="rounded-lg border p-4 grid grid-cols-1 md:grid-cols-[120px_minmax(0,1fr)_auto] gap-4 items-center cursor-pointer hover:border-brand transition-colors"
+                          className="rounded-lg border p-4 grid grid-cols-1 md:grid-cols-[150px_minmax(0,1fr)_auto] gap-4 items-center cursor-pointer hover:border-brand transition-colors"
                           style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                         >
                           <div
-                            className="hidden md:flex h-20 rounded border p-2 flex-col gap-1"
+                            className="hidden md:block relative w-[150px] h-[168px] rounded-md border overflow-hidden shrink-0"
                             style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
                           >
-                            <div className="h-2 w-2/3 rounded bg-slate-300/80" />
-                            <div className="h-1.5 w-full rounded bg-slate-200/80" />
-                            <div className="h-1.5 w-4/5 rounded bg-slate-200/80" />
-                            <span className="mt-auto self-end text-[9px] font-bold uppercase text-brand">{s.jenis}</span>
+                            <SuratMiniPreview item={s} />
+                            <span
+                              className="absolute bottom-1 right-1 text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border border-brand text-brand shadow-xs pointer-events-none"
+                              style={{ backgroundColor: 'var(--surface)' }}
+                            >
+                              {s.jenis}
+                            </span>
                           </div>
                           <div className="min-w-0 space-y-1">
                             <div className="font-semibold text-[15px] text-brand truncate">

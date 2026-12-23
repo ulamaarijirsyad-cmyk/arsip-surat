@@ -177,26 +177,26 @@ export const SuratMiniPreview: React.FC<SuratMiniPreviewProps> = ({ item }) => {
     );
   }
 
-  // Fallback rapi: pratinjau teks asli surat (bukan garis-garis placeholder kosong)
+  // Fallback rapi: pratinjau teks asli surat ukuran lebih besar & mudah dibaca
   return (
     <div
       ref={containerRef}
-      className="w-full h-full p-2.5 flex flex-col gap-1 overflow-hidden text-left"
+      className="w-full h-full p-3 flex flex-col gap-1.5 overflow-hidden text-left"
     >
       <div
-        className="text-[8.5px] font-mono font-semibold truncate pr-14"
+        className="text-[10.5px] font-mono font-bold truncate"
         style={{ color: 'var(--brand-text)' }}
       >
         {item.nomorSurat}
       </div>
       <div
-        className="text-[9px] font-semibold truncate pr-14"
+        className="text-[11px] font-semibold truncate"
         style={{ color: 'var(--text)' }}
       >
         {sender}
       </div>
       <p
-        className="text-[8.5px] leading-[1.35] line-clamp-3 mt-0.5"
+        className="text-[10.5px] leading-[1.4] line-clamp-5 mt-0.5"
         style={{ color: 'var(--text-muted)' }}
       >
         {snippet || 'Tidak ada ringkasan isi.'}
