@@ -399,6 +399,7 @@ export default function App() {
     setMasukItems([]);
     setPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
     setMasukStatus('loading');
+    setDashboardItems(null);
     setKeluarItems([]);
     setKeluarPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
     setKeluarStatus('loading');
@@ -431,7 +432,40 @@ export default function App() {
   const [page, setPage] = useState(1);
   const [debouncedQ, setDebouncedQ] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
+  const [dashboardItems, setDashboardItems] = useState<SuratItem[] | null>(null);
   const requestSeqRef = useRef(0);
+
+  // Muat daftar penuh (hingga 100 surat masuk + 100 keluar) khusus Dasbor
+  // agar widget "Baru Ditambahkan" menampilkan semua arsip yang diunggah.
+  useEffect(() => {
+    if (!user) return;
+    let ignore = false;
+    (async () => {
+      try {
+        const [resMasuk, resKeluar] = await Promise.all([
+          apiFetch<SuratMasukListResponse>('/surat-masuk?page=1&limit=100'),
+          apiFetch<SuratKeluarListResponse>('/surat-keluar?page=1&limit=100'),
+        ]);
+        if (ignore) return;
+        const combined = [
+          ...resMasuk.data.map(mapSuratMasukToItem),
+          ...resKeluar.data.map(mapSuratKeluarToItem),
+        ].sort((a, b) => {
+          const da = a.tanggalDiterimaAtauKirim || a.tanggalSurat || '';
+          const db = b.tanggalDiterimaAtauKirim || b.tanggalSurat || '';
+          if (db !== da) return db.localeCompare(da);
+          return Number(b.id) - Number(a.id);
+        });
+        setDashboardItems(combined);
+      } catch {
+        // Fallback ke daftar terpaginasi bila gagal
+        if (!ignore) setDashboardItems(null);
+      }
+    })();
+    return () => {
+      ignore = true;
+    };
+  }, [user, refreshTick]);
 
   // Debounce pencarian (hindari request tiap karakter).
   useEffect(() => {
@@ -1284,7 +1318,7 @@ export default function App() {
               {activeView === 'beranda' ? (
                 <DashboardPaperless
                   user={user}
-                  items={allLoadedItems}
+                  items={dashboardItems ?? allLoadedItems}
                   totalMasuk={totalMasuk}
                   totalKeluar={totalKeluar}
                   totalNonTte={totalNonTTE}

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AuthUser, SuratItem } from '../types';
 import { DateFormatMode, TagItem, formatTanggalId } from '../lib/paperless';
+import { SuratMiniPreview } from './SuratMiniPreview';
 
 interface DashboardPaperlessProps {
   user: AuthUser;
@@ -51,7 +52,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
   const pending = items.filter(
     (s) => s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti'
   );
-  const recent = items.slice(0, 6);
+  const recent = items;
   const totalDocs = Math.max(items.length, totalMasuk + totalKeluar);
   const masukPct = totalDocs > 0 ? Math.round((totalMasuk / totalDocs) * 100) : 0;
   const keluarPct = totalDocs > 0 ? Math.round((totalKeluar / totalDocs) * 100) : 0;
@@ -257,10 +258,11 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                     >
                       <div
                         onClick={() => onOpenDetail(s)}
-                        className="relative h-32 p-3 border-b cursor-pointer flex flex-col gap-1.5 overflow-hidden"
+                        className="relative h-36 border-b cursor-pointer overflow-hidden"
                         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                       >
-                        <div className="absolute top-1.5 right-1.5 flex flex-col items-end gap-1 z-10">
+                        <SuratMiniPreview item={s} />
+                        <div className="absolute top-1.5 right-1.5 flex flex-col items-end gap-1 z-10 pointer-events-none">
                           {itemTags.slice(0, 2).map((t) => (
                             <span
                               key={t.id}
@@ -271,12 +273,10 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                             </span>
                           ))}
                         </div>
-                        <div className="h-2.5 w-2/3 rounded bg-slate-300/70 mb-1" />
-                        <div className="h-1.5 w-4/5 rounded bg-slate-200/80" />
-                        <div className="h-1.5 w-full rounded bg-slate-200/80" />
-                        <div className="h-1.5 w-1/2 rounded bg-slate-200/80" />
-                        <div className="h-1.5 w-3/4 rounded bg-slate-200/80" />
-                        <div className="mt-auto self-end text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border border-brand text-brand opacity-70">
+                        <div
+                          className="absolute bottom-1 right-1 text-[8px] font-bold uppercase px-1.5 py-0.5 rounded border border-brand text-brand shadow-xs z-10 pointer-events-none"
+                          style={{ backgroundColor: 'var(--surface)' }}
+                        >
                           {s.jenis}
                         </div>
                       </div>
