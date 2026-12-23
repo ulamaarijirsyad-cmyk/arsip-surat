@@ -90,7 +90,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="checkbox"
               checked={autoRefresh}
               onChange={(e) => onToggleAutoRefresh(e.target.checked)}
-              className="w-4 h-4 accent-emerald-700"
+              className="w-4 h-4 accent-sky-600"
             />
             <span>Muat ulang otomatis</span>
           </label>

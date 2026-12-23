@@ -78,7 +78,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                       name="dateFormat"
                       checked={settings.dateFormat === val}
                       onChange={() => onUpdate({ ...settings, dateFormat: val })}
-                      className="w-4 h-4 accent-emerald-700"
+                      className="w-4 h-4 accent-sky-600"
                     />
                     <span>{label}</span>
                   </label>
@@ -96,7 +96,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     type="checkbox"
                     checked={settings.slimSidebar}
                     onChange={(e) => onUpdate({ ...settings, slimSidebar: e.target.checked })}
-                    className="w-4 h-4 accent-emerald-700"
+                    className="w-4 h-4 accent-sky-600"
                   />
                   <span>Gunakan bilah samping ramping (ikon saja)</span>
                 </label>
@@ -108,7 +108,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     type="checkbox"
                     checked={settings.showSavedViewsInSidebar}
                     onChange={(e) => onUpdate({ ...settings, showSavedViewsInSidebar: e.target.checked })}
-                    className="w-4 h-4 accent-emerald-700"
+                    className="w-4 h-4 accent-sky-600"
                   />
                   <span>Tampilan Tersimpan</span>
                 </label>
@@ -117,7 +117,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     type="checkbox"
                     checked={settings.showShareLinksInSidebar}
                     onChange={(e) => onUpdate({ ...settings, showShareLinksInSidebar: e.target.checked })}
-                    className="w-4 h-4 accent-emerald-700"
+                    className="w-4 h-4 accent-sky-600"
                   />
                   <span>Share Links</span>
                 </label>
@@ -133,7 +133,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                   type="checkbox"
                   checked={settings.darkMode}
                   onChange={(e) => onUpdate({ ...settings, darkMode: e.target.checked })}
-                  className="w-4 h-4 accent-emerald-700"
+                  className="w-4 h-4 accent-sky-600"
                 />
                 <span>Aktifkan mode gelap</span>
               </label>
@@ -211,7 +211,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                 type="checkbox"
                 checked={settings.autoRefreshTasks}
                 onChange={(e) => onUpdate({ ...settings, autoRefreshTasks: e.target.checked })}
-                className="w-4 h-4 accent-emerald-700"
+                className="w-4 h-4 accent-sky-600"
               />
               <span>Aktifkan muat ulang otomatis pada halaman Tasks</span>
             </label>
@@ -220,7 +220,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                 type="checkbox"
                 checked={settings.enableOcrOnUpload}
                 onChange={(e) => onUpdate({ ...settings, enableOcrOnUpload: e.target.checked })}
-                className="w-4 h-4 accent-emerald-700"
+                className="w-4 h-4 accent-sky-600"
               />
               <span>Catat hasil pembacaan OCR otomatis ke halaman Tasks</span>
             </label>

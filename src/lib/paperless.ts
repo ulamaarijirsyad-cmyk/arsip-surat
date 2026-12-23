@@ -61,7 +61,8 @@ export interface TrashRecord {
 }
 
 export const THEME_PRESETS = [
-  '#17541f',
+  '#0284c7',
+  '#0ea5e9',
   '#1d4ed8',
   '#0f766e',
   '#7c3aed',
@@ -71,7 +72,7 @@ export const THEME_PRESETS = [
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  brandColor: '#17541f',
+  brandColor: '#0284c7',
   darkMode: false,
   dateFormat: 'medium',
   slimSidebar: false,
@@ -138,7 +139,12 @@ function writeJson<T>(key: string, value: T): void {
 }
 
 export function loadSettings(): AppSettings {
-  return { ...DEFAULT_SETTINGS, ...readJson<Partial<AppSettings>>(K_SETTINGS, {}) };
+  const saved = readJson<Partial<AppSettings>>(K_SETTINGS, {});
+  // Migrasi otomatis tema lama (#17541f hijau) ke biru muda (#0284c7)
+  if (saved.brandColor && saved.brandColor.toLowerCase() === '#17541f') {
+    saved.brandColor = '#0284c7';
+  }
+  return { ...DEFAULT_SETTINGS, ...saved };
 }
 
 export function saveSettings(next: AppSettings): void {
@@ -148,19 +154,19 @@ export function saveSettings(next: AppSettings): void {
 export function applySettingsToDocument(s: AppSettings): void {
   const root = document.documentElement;
   root.setAttribute('data-theme', s.darkMode ? 'dark' : 'light');
-  root.style.setProperty('--brand', s.brandColor || '#17541f');
-  root.style.setProperty('--brand-hover', `color-mix(in srgb, ${s.brandColor || '#17541f'} 85%, #000)`);
+  root.style.setProperty('--brand', s.brandColor || '#0284c7');
+  root.style.setProperty('--brand-hover', `color-mix(in srgb, ${s.brandColor || '#0284c7'} 85%, #000)`);
   root.style.setProperty(
     '--brand-soft',
     s.darkMode
-      ? `color-mix(in srgb, ${s.brandColor || '#17541f'} 24%, transparent)`
-      : `color-mix(in srgb, ${s.brandColor || '#17541f'} 11%, #ffffff)`
+      ? `color-mix(in srgb, ${s.brandColor || '#0284c7'} 24%, transparent)`
+      : `color-mix(in srgb, ${s.brandColor || '#0284c7'} 11%, #ffffff)`
   );
   root.style.setProperty(
     '--brand-text',
     s.darkMode
-      ? `color-mix(in srgb, ${s.brandColor || '#17541f'} 48%, #ffffff)`
-      : s.brandColor || '#17541f'
+      ? `color-mix(in srgb, ${s.brandColor || '#0284c7'} 48%, #ffffff)`
+      : s.brandColor || '#0284c7'
   );
 }
 

@@ -31,7 +31,7 @@ export const AttributesView: React.FC<AttributesViewProps> = ({
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newColor, setNewColor] = useState('#17541f');
+  const [newColor, setNewColor] = useState('#0284c7');
   const [newMatch, setNewMatch] = useState<'Otomatis' | 'Tidak ada'>('Otomatis');
 
   const titles: Record<AttributeTab, string> = {

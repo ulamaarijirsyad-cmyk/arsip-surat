@@ -92,7 +92,7 @@ export const TrashView: React.FC<TrashViewProps> = ({
                     type="checkbox"
                     checked={items.length > 0 && selected.size === items.length}
                     onChange={(e) => toggleAll(e.target.checked)}
-                    className="w-4 h-4 accent-emerald-700"
+                    className="w-4 h-4 accent-sky-600"
                   />
                 </th>
                 <th className="py-3 px-4 font-semibold text-[13px]">Nama</th>
@@ -117,7 +117,7 @@ export const TrashView: React.FC<TrashViewProps> = ({
                           type="checkbox"
                           checked={selected.has(t.id)}
                           onChange={() => toggleOne(t.id)}
-                          className="w-4 h-4 accent-emerald-700"
+                          className="w-4 h-4 accent-sky-600"
                         />
                       </td>
                       <td className="py-3.5 px-4">
