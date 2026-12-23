@@ -108,7 +108,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   };
 
   return (
-    <div className="bg-white/85 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
+    <div
+      className="backdrop-blur-md rounded-2xl border shadow-sm p-4 space-y-3"
+      style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+    >
       <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
         <div className="md:col-span-4 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -117,7 +120,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari perihal, nomor surat, isi dokumen..."
-            className="w-full pl-10 pr-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           />
         </div>
 
@@ -126,7 +129,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <select
             value={selectedKategori}
             onChange={(e) => setSelectedKategori(e.target.value)}
-            className="w-full pl-8 pr-2 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            className="w-full pl-8 pr-2 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           >
             <option value="">Semua Kategori</option>
             {KATEGORI_OPTIONS.map((k) => (
@@ -141,7 +144,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <select
             value={filterTipeTtd}
             onChange={(e) => setFilterTipeTtd(e.target.value)}
-            className="w-full px-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           >
             <option value="">Semua Format TTD</option>
             <option value="Manual / Basah">Manual / Basah</option>
@@ -153,7 +156,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <select
             value={filterTahun}
             onChange={(e) => setFilterTahun?.(e.target.value)}
-            className="w-full px-3 py-2.5 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
           >
             <option value="">Semua Tahun</option>
             {TAHUN_OPTIONS.map((y) => (
@@ -174,7 +177,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             type="date"
             value={filterTanggalDari}
             onChange={(e) => setFilterTanggalDari?.(e.target.value)}
-            className="w-full px-2.5 py-2 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
             aria-label="Filter tanggal dari"
           />
         </div>
@@ -185,7 +188,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             type="date"
             value={filterTanggalSampai}
             onChange={(e) => setFilterTanggalSampai?.(e.target.value)}
-            className="w-full px-2.5 py-2 bg-slate-50/80 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
+            className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
             aria-label="Filter tanggal sampai"
           />
         </div>

@@ -52,12 +52,20 @@ body {
 html[data-theme="dark"] .bg-white,
 html[data-theme="dark"] .bg-white\/95,
 html[data-theme="dark"] .bg-white\/90,
-html[data-theme="dark"] .bg-white\/80 {
+html[data-theme="dark"] .bg-white\/85,
+html[data-theme="dark"] .bg-white\/80,
+html[data-theme="dark"] .bg-white\/75,
+html[data-theme="dark"] .bg-white\/70 {
   background-color: var(--surface) !important;
 }
 html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-50\/95,
+html[data-theme="dark"] .bg-slate-50\/90,
 html[data-theme="dark"] .bg-slate-50\/80,
+html[data-theme="dark"] .bg-slate-50\/70,
 html[data-theme="dark"] .bg-slate-100,
+html[data-theme="dark"] .bg-slate-100\/80,
+html[data-theme="dark"] .bg-slate-100\/70,
 html[data-theme="dark"] .bg-slate-200\/80 {
   background-color: var(--surface-2) !important;
 }

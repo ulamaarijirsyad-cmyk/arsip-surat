@@ -34,7 +34,7 @@ export const SuratCard: React.FC<SuratCardProps> = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 hover:border-blue-400/70 overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between"
+      className="rounded-2xl border hover:border-brand overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
     >
       {/* Aksen garis atas */}
       <div
@@ -107,7 +107,7 @@ export const SuratCard: React.FC<SuratCardProps> = ({
         </h3>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mb-3">
-          <div className="flex items-center gap-1 font-mono text-slate-700 bg-slate-100/80 px-2 py-0.5 rounded-md text-[11px]">
+          <div className="flex items-center gap-1 font-mono px-2 py-0.5 rounded-md text-[11px] border" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)', color: 'var(--text)' }}>
             <FileText className="w-3 h-3 text-slate-400" />
             <span className="font-semibold">{item.nomorSurat}</span>
           </div>
@@ -117,7 +117,7 @@ export const SuratCard: React.FC<SuratCardProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50/90 p-2.5 rounded-xl border border-slate-100 mb-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs p-2.5 rounded-xl border mb-3" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}>
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-400 block">
               {isMasuk ? 'Asal Pengirim' : 'Bagian Pembuat'}
@@ -143,7 +143,7 @@ export const SuratCard: React.FC<SuratCardProps> = ({
         </p>
       </div>
 
-      <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+      <div className="px-4 py-2.5 border-t flex items-center justify-between gap-2 text-xs" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-2">
           {item.lampiran.length > 0 ? (
             <button
@@ -167,7 +167,7 @@ export const SuratCard: React.FC<SuratCardProps> = ({
 
         <button
           onClick={() => onSelect(item)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-white text-xs font-semibold transition-opacity hover:opacity-90" style={{ backgroundColor: 'var(--brand)' }}
         >
           <span>Detail</span>
           <ChevronRight className="w-3.5 h-3.5" />
