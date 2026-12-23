@@ -44,7 +44,11 @@ async function resolvePreview(item: SuratItem): Promise<CachedPreview> {
       }
 
       const blob = await fetchBlobLampiran(first.id, 'content');
-      const url = URL.createObjectURL(blob);
+      const typedBlob =
+        blob.type || (!isPdf ? first.mime_type : 'application/pdf')
+          ? new Blob([blob], { type: isPdf ? 'application/pdf' : first.mime_type || blob.type })
+          : blob;
+      const url = URL.createObjectURL(typedBlob);
       const res: CachedPreview = {
         kind: isPdf ? 'pdf' : 'image',
         url,
@@ -125,7 +129,7 @@ export const SuratMiniPreview: React.FC<SuratMiniPreviewProps> = ({ item }) => {
 
   if (preview?.kind === 'image' && preview.url) {
     return (
-      <div ref={containerRef} className="relative w-full h-full overflow-hidden">
+      <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-slate-100">
         <img
           src={preview.url}
           alt={preview.fileName || item.perihal}
@@ -133,7 +137,7 @@ export const SuratMiniPreview: React.FC<SuratMiniPreviewProps> = ({ item }) => {
           loading="lazy"
         />
         {preview.fileName && (
-          <div className="absolute bottom-1 left-1 right-14 flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/55 text-white text-[9px] truncate">
+          <div className="absolute bottom-1 left-1 right-14 flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] truncate">
             <ImageIcon className="w-2.5 h-2.5 shrink-0" />
             <span className="truncate">{preview.fileName}</span>
           </div>
@@ -145,14 +149,26 @@ export const SuratMiniPreview: React.FC<SuratMiniPreviewProps> = ({ item }) => {
   if (preview?.kind === 'pdf' && preview.url) {
     return (
       <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-white">
-        <iframe
-          src={`${preview.url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-          title={preview.fileName || item.perihal}
-          className="w-full h-full border-0 pointer-events-none select-none"
-          tabIndex={-1}
-        />
+        <object
+          data={`${preview.url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+          type="application/pdf"
+          className="w-full h-full pointer-events-none select-none"
+        >
+          {/* Fallback rapi bila viewer PDF browser diblokir / mobile */}
+          <div className="w-full h-full p-2.5 flex flex-col gap-1 overflow-hidden text-left bg-white">
+            <div className="flex items-center gap-1 text-[9px] font-bold text-rose-600">
+              <FileText className="w-3 h-3 shrink-0" />
+              <span className="truncate">PDF Terlampir</span>
+            </div>
+            <div className="text-[8.5px] font-mono font-semibold truncate text-sky-700">
+              {item.nomorSurat}
+            </div>
+            <div className="text-[9px] font-semibold truncate text-slate-800">{sender}</div>
+            <p className="text-[8px] leading-[1.35] line-clamp-3 text-slate-600">{snippet}</p>
+          </div>
+        </object>
         {preview.fileName && (
-          <div className="absolute bottom-1 left-1 right-14 flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/70 text-white text-[9px] truncate">
+          <div className="absolute bottom-1 left-1 right-14 flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] truncate">
             <FileText className="w-2.5 h-2.5 shrink-0 text-rose-300" />
             <span className="truncate">{preview.fileName}</span>
           </div>

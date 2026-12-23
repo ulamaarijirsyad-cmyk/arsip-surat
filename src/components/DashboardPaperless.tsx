@@ -52,7 +52,8 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
   const pending = items.filter(
     (s) => s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti'
   );
-  const recent = items;
+  // Tampilkan 6 surat terbaru di bagian atas Dasbor agar ringkas & rapi
+  const recent = items.slice(0, 6);
   const totalDocs = Math.max(items.length, totalMasuk + totalKeluar);
   const masukPct = totalDocs > 0 ? Math.round((totalMasuk / totalDocs) * 100) : 0;
   const keluarPct = totalDocs > 0 ? Math.round((totalKeluar / totalDocs) * 100) : 0;
@@ -123,98 +124,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-5 items-start">
         {/* Left main column */}
         <div className="space-y-5 min-w-0">
-          {/* Widget 1: Disposisi Belum Selesai */}
-          <div
-            className="rounded-lg border shadow-xs overflow-hidden"
-            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-          >
-            <div
-              className="px-4 py-3 border-b flex items-center justify-between gap-2"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              <div className="flex items-center gap-2 font-semibold text-[14.5px]">
-                <Inbox className="w-4 h-4 text-brand" />
-                <span>Disposisi Belum Selesai</span>
-                <span
-                  className="text-xs font-bold px-2 py-0.5 rounded-full border"
-                  style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
-                >
-                  {pending.length}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenDisposisiView}
-                className="text-[13px] font-semibold text-brand hover:underline"
-              >
-                Tampilkan semua
-              </button>
-            </div>
-
-            {pending.length === 0 ? (
-              <div className="p-8 text-center text-sm italic" style={{ color: 'var(--text-muted)' }}>
-                Tidak ada surat masuk yang menunggu disposisi.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[14px]">
-                  <thead>
-                    <tr style={{ backgroundColor: 'var(--surface-2)', borderBottom: '1px solid var(--border)', color: 'var(--text-muted)' }}>
-                      <th className="py-3 px-4 font-semibold text-[13px]">Judul</th>
-                      <th className="py-3 px-4 font-semibold text-[13px]">Tanggal</th>
-                      <th className="py-3 px-4 font-semibold text-[13px]">Label</th>
-                      <th className="py-3 px-4 font-semibold text-[13px]">Koresponden</th>
-                      <th className="py-3 px-4 font-semibold text-[13px]">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pending.slice(0, 5).map((s) => {
-                      const itemTags = getItemTags(s);
-                      return (
-                        <tr
-                          key={`${s.jenis}-${s.id}`}
-                          onClick={() => onOpenDetail(s)}
-                          className="cursor-pointer hover:bg-black/3 transition-colors"
-                          style={{ borderBottom: '1px solid var(--border)' }}
-                        >
-                          <td className="py-3 px-4">
-                            <div className="font-semibold text-brand line-clamp-1">{s.perihal}</div>
-                            <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-                              {s.nomorSurat}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat)}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex flex-wrap gap-1">
-                              {itemTags.map((t) => (
-                                <span
-                                  key={t.id}
-                                  className="px-2 py-0.5 rounded text-[11px] font-semibold text-white"
-                                  style={{ backgroundColor: t.warna }}
-                                >
-                                  {t.nama}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">{s.asalPengirim || '-'}</td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700">
-                              {s.statusDisposisi || 'Belum Didisposisi'}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Widget 2: Baru Ditambahkan */}
+          {/* Widget 1: Baru Ditambahkan (6 kartu terbaru) */}
           <div
             className="rounded-lg border shadow-xs overflow-hidden"
             style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
@@ -247,7 +157,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                 Belum ada dokumen arsip.
               </div>
             ) : (
-              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {recent.map((s) => {
                   const itemTags = getItemTags(s);
                   return (
@@ -258,7 +168,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                     >
                       <div
                         onClick={() => onOpenDetail(s)}
-                        className="relative h-36 border-b cursor-pointer overflow-hidden"
+                        className="relative h-40 border-b cursor-pointer overflow-hidden"
                         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                       >
                         <SuratMiniPreview item={s} />
@@ -332,6 +242,85 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
               </div>
             )}
           </div>
+
+          {/* Widget 2: Kotak Masuk Disposisi (di bawah Baru Ditambahkan) */}
+          <div
+            className="rounded-lg border shadow-xs overflow-hidden"
+            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
+            <div
+              className="px-4 py-3 border-b flex items-center justify-between gap-2"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <div className="flex items-center gap-2 font-semibold text-[14.5px]">
+                <Inbox className="w-4 h-4 text-brand" />
+                <span>Kotak Masuk Disposisi</span>
+                <span
+                  className="text-xs font-bold px-2 py-0.5 rounded-full border"
+                  style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                >
+                  {pending.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenDisposisiView}
+                className="text-[13px] font-semibold text-brand hover:underline"
+              >
+                Tampilkan semua
+              </button>
+            </div>
+
+            {pending.length === 0 ? (
+              <div className="p-8 text-center text-sm italic" style={{ color: 'var(--text-muted)' }}>
+                Tidak ada surat masuk yang menunggu disposisi.
+              </div>
+            ) : (
+              <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                {pending.slice(0, 5).map((s) => {
+                  const itemTags = getItemTags(s);
+                  return (
+                    <div
+                      key={`${s.jenis}-${s.id}`}
+                      onClick={() => onOpenDetail(s)}
+                      className="p-4 flex gap-4 items-start cursor-pointer hover:bg-black/3 transition-colors"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <div
+                        className="hidden sm:block w-[96px] h-[112px] shrink-0 rounded border overflow-hidden"
+                        style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                      >
+                        <SuratMiniPreview item={s} />
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[15px] font-semibold text-brand hover:underline">
+                            {s.asalPengirim || 'Instansi'}: {s.perihal}
+                          </span>
+                          {itemTags.slice(0, 3).map((t) => (
+                            <span
+                              key={t.id}
+                              className="px-2 py-0.5 rounded text-[11px] font-semibold text-white"
+                              style={{ backgroundColor: t.warna }}
+                            >
+                              {t.nama}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
+                          {s.nomorSurat} · {s.kategori} · {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat)}
+                        </div>
+                        <p className="text-[13px] leading-relaxed line-clamp-3" style={{ color: 'var(--text-muted)' }}>
+                          {s.ringkasanIsi || s.perihal}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right sidebar panel */}
@@ -347,7 +336,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
               <span>Unggah dokumen</span>
             </div>
             <div className="text-xs italic mt-1" style={{ color: 'var(--text-muted)' }}>
-              atau klik untuk membuka form OCR
+              atau klik untuk unggah massal OCR
             </div>
           </button>
 
