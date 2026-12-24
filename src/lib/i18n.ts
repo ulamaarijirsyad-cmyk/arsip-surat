@@ -50,6 +50,13 @@ export interface UiCopy {
   dashboardGreeting: (name: string) => string;
   exportExcel: string;
   printAgenda: string;
+  pendingTableTitle: string;
+  colTitle: string;
+  colDate: string;
+  colTags: string;
+  colCorrespondent: string;
+  colStatus: string;
+  statusPending: string;
   recentlyAdded: string;
   noDocsYet: string;
   printQrLabel: string;
@@ -153,6 +160,13 @@ export const UI_COPY: Record<AppLanguage, UiCopy> = {
     dashboardGreeting: (name) => `Halo ${name}, selamat datang ke SI-ARSIP`,
     exportExcel: 'Ekspor Excel',
     printAgenda: 'Cetak Buku Agenda',
+    pendingTableTitle: 'Perlu Disposisi',
+    colTitle: 'Judul',
+    colDate: 'Tanggal',
+    colTags: 'Label',
+    colCorrespondent: 'Koresponden',
+    colStatus: 'Status',
+    statusPending: 'Belum Didisposisi',
     recentlyAdded: 'Baru Ditambahkan',
     noDocsYet: 'Belum ada dokumen arsip.',
     printQrLabel: 'Cetak Label QR',
@@ -259,6 +273,13 @@ export const UI_COPY: Record<AppLanguage, UiCopy> = {
     dashboardGreeting: (name) => `Hello ${name}, welcome to SI-ARSIP`,
     exportExcel: 'Export Excel',
     printAgenda: 'Print Logbook',
+    pendingTableTitle: 'Awaiting Disposition',
+    colTitle: 'Title',
+    colDate: 'Date',
+    colTags: 'Tags',
+    colCorrespondent: 'Correspondent',
+    colStatus: 'Status',
+    statusPending: 'Pending Disposition',
     recentlyAdded: 'Recently Added',
     noDocsYet: 'No archived documents yet.',
     printQrLabel: 'Print QR Label',

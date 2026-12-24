@@ -128,6 +128,111 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-5 items-start">
         {/* Left main column */}
         <div className="space-y-5 min-w-0">
+          {/* Widget 0: Tabel Ringkas Perlu Disposisi (paling atas) */}
+          <div
+            className="rounded-lg border shadow-xs overflow-hidden"
+            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
+            <div
+              className="px-4 py-3 border-b flex items-center justify-between gap-2"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <div className="flex items-center gap-2 font-semibold text-[14.5px]">
+                <Inbox className="w-4 h-4 text-brand" />
+                <span>{t.pendingTableTitle}</span>
+                <span
+                  className="text-xs font-bold px-2 py-0.5 rounded-full border"
+                  style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                >
+                  {pending.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenDisposisiView}
+                className="text-[13px] font-semibold text-brand hover:underline"
+              >
+                {t.showAll}
+              </button>
+            </div>
+
+            {pending.length === 0 ? (
+              <div className="px-4 py-6 text-center text-sm italic" style={{ color: 'var(--text-muted)' }}>
+                {t.noPendingDisposition}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[13.5px]">
+                  <thead>
+                    <tr
+                      className="border-b text-[12.5px] font-semibold"
+                      style={{ borderColor: 'var(--border)', color: 'var(--text-muted)', backgroundColor: 'var(--surface-2)' }}
+                    >
+                      <th className="py-2.5 px-4">{t.colTitle}</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">{t.colDate}</th>
+                      <th className="py-2.5 px-3">{t.colTags}</th>
+                      <th className="py-2.5 px-3">{t.colCorrespondent}</th>
+                      <th className="py-2.5 px-4 whitespace-nowrap">{t.colStatus}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                    {pending.slice(0, 5).map((s) => {
+                      const itemTags = getItemTags(s);
+                      return (
+                        <tr
+                          key={`tbl-${s.jenis}-${s.id}`}
+                          onClick={() => onOpenDetail(s)}
+                          className="cursor-pointer hover:bg-black/3 transition-colors"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
+                          <td className="py-2.5 px-4 min-w-[220px]">
+                            <div className="font-semibold text-brand hover:underline line-clamp-1">
+                              {s.perihal}
+                            </div>
+                            <div className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
+                              {s.nomorSurat}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap text-[12.8px]" style={{ color: 'var(--text-muted)' }}>
+                            {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat, language)}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="flex flex-wrap gap-1">
+                              {itemTags.slice(0, 2).map((tg) => (
+                                <span
+                                  key={tg.id}
+                                  className="px-2 py-0.5 rounded text-[11px] font-semibold text-white"
+                                  style={{ backgroundColor: tg.warna }}
+                                >
+                                  {tg.nama}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-[13px] truncate max-w-[180px]" style={{ color: 'var(--text)' }}>
+                            {s.asalPengirim || '-'}
+                          </td>
+                          <td className="py-2.5 px-4 whitespace-nowrap">
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                              style={{
+                                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                                borderColor: 'rgba(245, 158, 11, 0.35)',
+                                color: '#b45309',
+                              }}
+                            >
+                              {t.statusPending}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           {/* Widget 1: Baru Ditambahkan (6 kartu terbaru) */}
           <div
             className="rounded-lg border shadow-xs overflow-hidden"
