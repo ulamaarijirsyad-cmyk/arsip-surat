@@ -3,6 +3,8 @@ import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileSearch,
   FolderArchive,
   Inbox,
@@ -103,6 +105,23 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
   onToggleDarkMode,
 }) => {
   const [activeSection, setActiveSection] = useState<NavSectionId>('top');
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const MOCK_SLIDES = [
+    { key: 'dasbor', label: 'Dasbor', path: 'si-arsip · dasbor-utama' },
+    { key: 'dokumen', label: 'Dokumen', path: 'si-arsip · arsip-dokumen' },
+    { key: 'disposisi', label: 'Disposisi', path: 'si-arsip · kotak-masuk-disposisi' },
+    { key: 'analitik', label: 'Analitik', path: 'si-arsip · analitik-arsip' },
+  ] as const;
+
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % MOCK_SLIDES.length);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [isPaused, MOCK_SLIDES.length]);
 
   useEffect(() => {
     const ids = NAV_ITEMS.map((n) => n.id);
@@ -306,8 +325,12 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
             </div>
           </div>
 
-          {/* Right App Window Mockup */}
-          <div className="lg:col-span-7">
+          {/* Right App Window Mockup — Auto-Sliding Carousel */}
+          <div
+            className="lg:col-span-7"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
             <div
               className="rounded-2xl border shadow-xl overflow-hidden"
               style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
@@ -330,9 +353,28 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                     color: 'var(--text-muted)',
                   }}
                 >
-                  si-arsip · ruang-kerja-digital
+                  {MOCK_SLIDES[slideIdx].path}
                 </div>
-                <span className="w-10" />
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Halaman sebelumnya"
+                    onClick={() => setSlideIdx((p) => (p - 1 + MOCK_SLIDES.length) % MOCK_SLIDES.length)}
+                    className="w-6 h-6 rounded flex items-center justify-center hover:bg-black/10 transition-colors"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Halaman berikutnya"
+                    onClick={() => setSlideIdx((p) => (p + 1) % MOCK_SLIDES.length)}
+                    className="w-6 h-6 rounded flex items-center justify-center hover:bg-black/10 transition-colors"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               {/* Mini App Topbar */}
@@ -351,90 +393,260 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
 
               {/* Mini App Body */}
               <div className="grid grid-cols-12 min-h-[300px]">
-                {/* Mini Sidebar */}
+                {/* Interactive Mini Sidebar */}
                 <div
                   className="hidden sm:flex sm:col-span-3 flex-col gap-1.5 p-2.5 text-[10.5px]"
                   style={{ backgroundColor: 'var(--sidebar-bg)', color: 'var(--sidebar-text)' }}
                 >
-                  <div
-                    className="px-2 py-1.5 rounded font-semibold text-white"
-                    style={{ backgroundColor: 'color-mix(in srgb, var(--brand) 38%, transparent)' }}
-                  >
-                    Dasbor
-                  </div>
-                  <div className="px-2 py-1 opacity-75">Dokumen</div>
-                  <div className="px-2 py-1 opacity-75 flex items-center justify-between">
-                    <span>Disposisi</span>
-                    <span className="px-1.5 rounded-full bg-white/10 text-[9px]">12</span>
-                  </div>
-                  <div className="px-2 py-1 opacity-75">Atribut</div>
-                  <div className="px-2 py-1 opacity-75">Tasks</div>
-                  <div className="px-2 py-1 opacity-75">Analitik</div>
+                  {MOCK_SLIDES.map((sl, idx) => {
+                    const active = slideIdx === idx;
+                    return (
+                      <button
+                        key={sl.key}
+                        type="button"
+                        onClick={() => setSlideIdx(idx)}
+                        className="w-full text-left px-2 py-1.5 rounded transition-colors flex items-center justify-between"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'color-mix(in srgb, var(--brand) 38%, transparent)',
+                                color: '#ffffff',
+                                fontWeight: 600,
+                              }
+                            : { opacity: 0.78 }
+                        }
+                      >
+                        <span>{sl.label}</span>
+                        {sl.key === 'disposisi' && (
+                          <span className="px-1.5 rounded-full bg-white/15 text-[9px]">12</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  <div className="px-2 py-1 opacity-55">Atribut</div>
+                  <div className="px-2 py-1 opacity-55">Tasks</div>
                 </div>
 
-                {/* Mini Cards Grid */}
-                <div className="col-span-12 sm:col-span-9 p-3 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold">Baru Ditambahkan</span>
-                    <span
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: 'var(--brand-soft)',
-                        color: 'var(--brand-text)',
-                      }}
+                {/* Sliding Carousel Track */}
+                <div className="col-span-12 sm:col-span-9 overflow-hidden relative">
+                  <div
+                    className="flex h-full transition-transform duration-500 ease-out"
+                    style={{
+                      width: `${MOCK_SLIDES.length * 100}%`,
+                      transform: `translateX(-${(slideIdx * 100) / MOCK_SLIDES.length}%)`,
+                    }}
+                  >
+                    {/* Slide 1: Dasbor */}
+                    <div
+                      className="p-3 space-y-2.5 shrink-0"
+                      style={{ width: `${100 / MOCK_SLIDES.length}%` }}
                     >
-                      OCR Aktif
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
-                    {MOCK_CARDS.map((card) => (
-                      <div
-                        key={card.title}
-                        className="rounded-lg border overflow-hidden flex flex-col"
-                        style={{
-                          backgroundColor: 'var(--surface-2)',
-                          borderColor: 'var(--border)',
-                        }}
-                      >
-                        <div
-                          className="h-14 p-2 flex flex-col justify-between border-b relative"
-                          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Baru Ditambahkan</span>
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-text)' }}
                         >
-                          <span
-                            className="self-end text-[8.5px] font-semibold px-1.5 py-0.5 rounded text-white"
-                            style={{ backgroundColor: card.color }}
+                          OCR Aktif
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
+                        {MOCK_CARDS.map((card) => (
+                          <div
+                            key={card.title}
+                            className="rounded-lg border overflow-hidden flex flex-col"
+                            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
                           >
-                            {card.tag}
-                          </span>
-                          <div className="space-y-1 pr-6">
                             <div
-                              className="h-1.5 w-3/4 rounded"
-                              style={{ backgroundColor: 'var(--border-strong)' }}
-                            />
-                            <div
-                              className="h-1.5 w-1/2 rounded"
-                              style={{ backgroundColor: 'var(--border)' }}
-                            />
+                              className="h-14 p-2 flex flex-col justify-between border-b relative"
+                              style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                            >
+                              <span
+                                className="self-end text-[8.5px] font-semibold px-1.5 py-0.5 rounded text-white"
+                                style={{ backgroundColor: card.color }}
+                              >
+                                {card.tag}
+                              </span>
+                              <div className="space-y-1 pr-6">
+                                <div className="h-1.5 w-3/4 rounded" style={{ backgroundColor: 'var(--border-strong)' }} />
+                                <div className="h-1.5 w-1/2 rounded" style={{ backgroundColor: 'var(--border)' }} />
+                              </div>
+                            </div>
+                            <div className="p-2">
+                              <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--brand-text)' }}>
+                                {card.title}
+                              </div>
+                              <div className="text-[9px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                                {card.sender}
+                              </div>
+                            </div>
                           </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Slide 2: Dokumen */}
+                    <div
+                      className="p-3 space-y-2.5 shrink-0"
+                      style={{ width: `${100 / MOCK_SLIDES.length}%` }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Arsip Dokumen</span>
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-text)' }}
+                        >
+                          43 Surat
+                        </span>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <div className="flex-1 h-6 rounded border px-2 flex items-center text-[9.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}>
+                          Cari perihal, nomor surat...
                         </div>
-                        <div className="p-2">
-                          <div
-                            className="text-[10px] font-semibold truncate"
-                            style={{ color: 'var(--brand-text)' }}
-                          >
-                            {card.title}
-                          </div>
-                          <div
-                            className="text-[9px] truncate mt-0.5"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            {card.sender}
-                          </div>
+                        <div className="h-6 rounded border px-2 flex items-center text-[9.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}>
+                          Semua Kategori
                         </div>
                       </div>
-                    ))}
+                      <div className="space-y-2">
+                        {[
+                          { no: '094/184/INSPEKTORAT/XII/2026', judul: 'Surat Tugas Pendampingan Pemeriksaan', tag: 'Surat Tugas' },
+                          { no: '045/172/UPPD/XII/2026', judul: 'Permohonan Dukungan Arsip Digital', tag: 'Permohonan' },
+                          { no: '005/159/SETDA/XII/2026', judul: 'Undangan Apel Gabungan Akhir Tahun', tag: 'Undangan' },
+                          { no: '045/148/ARPUS/XII/2026', judul: 'Laporan Pembinaan Kearsipan Triwulan IV', tag: 'Laporan' },
+                        ].map((row) => (
+                          <div
+                            key={row.no}
+                            className="p-2 rounded-lg border flex items-center justify-between gap-2"
+                            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--brand-text)' }}>{row.judul}</div>
+                              <div className="text-[8.5px] font-mono truncate" style={{ color: 'var(--text-muted)' }}>{row.no}</div>
+                            </div>
+                            <span
+                              className="shrink-0 text-[8.5px] font-semibold px-1.5 py-0.5 rounded border"
+                              style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+                            >
+                              {row.tag}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Slide 3: Disposisi */}
+                    <div
+                      className="p-3 space-y-2.5 shrink-0"
+                      style={{ width: `${100 / MOCK_SLIDES.length}%` }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Kotak Masuk Disposisi</span>
+                        <span className="text-[9.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600">
+                          12 Menunggu
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {[
+                          { inst: 'Inspektorat Provinsi', title: 'Pendampingan Pemeriksaan Administrasi', st: 'Belum Didisposisi', color: '#d97706' },
+                          { inst: 'Diskominfo Jateng', title: 'Dukungan Kapasitas Penyimpanan Digital', st: 'Diteruskan', color: '#0284c7' },
+                          { inst: 'Setda Provinsi Jateng', title: 'Apel Gabungan & Evaluasi Akhir Tahun', st: 'Belum Didisposisi', color: '#d97706' },
+                          { inst: 'Dinas Arsip & Perpustakaan', title: 'Pembinaan Kearsipan Triwulan IV', st: 'Selesai', color: '#059669' },
+                        ].map((d) => (
+                          <div
+                            key={d.title}
+                            className="p-2 rounded-lg border flex items-center justify-between gap-2"
+                            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-semibold truncate">{d.title}</div>
+                              <div className="text-[8.5px] truncate" style={{ color: 'var(--text-muted)' }}>{d.inst}</div>
+                            </div>
+                            <span
+                              className="shrink-0 text-[8.5px] font-semibold px-1.5 py-0.5 rounded-full text-white"
+                              style={{ backgroundColor: d.color }}
+                            >
+                              {d.st}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Slide 4: Analitik */}
+                    <div
+                      className="p-3 space-y-2.5 shrink-0"
+                      style={{ width: `${100 / MOCK_SLIDES.length}%` }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Analitik &amp; Ringkasan</span>
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-text)' }}
+                        >
+                          Real-time
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { label: 'Total Arsip', val: '43' },
+                          { label: 'Surat Masuk', val: '42' },
+                          { label: 'Surat Keluar', val: '1' },
+                        ].map((k) => (
+                          <div
+                            key={k.label}
+                            className="p-2 rounded-lg border text-center"
+                            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                          >
+                            <div className="text-sm font-bold" style={{ color: 'var(--brand-text)' }}>{k.val}</div>
+                            <div className="text-[8.5px]" style={{ color: 'var(--text-muted)' }}>{k.label}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <div
+                        className="p-2.5 rounded-lg border space-y-2"
+                        style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                      >
+                        <div className="text-[9.5px] font-semibold">Distribusi Kategori Surat</div>
+                        {[
+                          { name: 'Undangan', pct: 76, count: 5 },
+                          { name: 'Permohonan', pct: 60, count: 4 },
+                          { name: 'Laporan', pct: 60, count: 4 },
+                          { name: 'Surat Tugas', pct: 45, count: 3 },
+                        ].map((b) => (
+                          <div key={b.name} className="space-y-0.5">
+                            <div className="flex justify-between text-[8.5px]" style={{ color: 'var(--text-muted)' }}>
+                              <span>{b.name}</span>
+                              <span>{b.count}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border)' }}>
+                              <div className="h-full rounded-full" style={{ width: `${b.pct}%`, backgroundColor: 'var(--brand)' }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Carousel indicator dots */}
+              <div
+                className="h-8 px-3 border-t flex items-center justify-center gap-2"
+                style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+              >
+                {MOCK_SLIDES.map((sl, idx) => (
+                  <button
+                    key={sl.key}
+                    type="button"
+                    aria-label={`Tampilkan ${sl.label}`}
+                    onClick={() => setSlideIdx(idx)}
+                    className="h-1.5 rounded-full transition-all duration-300"
+                    style={{
+                      width: slideIdx === idx ? 20 : 6,
+                      backgroundColor: slideIdx === idx ? 'var(--brand)' : 'var(--border-strong)',
+                    }}
+                  />
+                ))}
               </div>
             </div>
           </div>
