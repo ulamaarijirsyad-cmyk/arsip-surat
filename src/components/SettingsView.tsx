@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { RotateCcw, Shuffle } from 'lucide-react';
-import { AppSettings, DEFAULT_SETTINGS, THEME_PRESETS } from '../lib/paperless';
+import { Globe, RotateCcw, Shuffle } from 'lucide-react';
+import { AppLanguage, AppSettings, DEFAULT_SETTINGS, THEME_PRESETS } from '../lib/paperless';
+import { getUiCopy } from '../lib/i18n';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -11,25 +12,30 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, onSaved }) => {
   const [tab, setTab] = useState<'umum' | 'dokumen' | 'akses' | 'notifikasi'>('umum');
   const [hexDraft, setHexDraft] = useState(settings.brandColor);
+  const t = getUiCopy(settings.language);
 
   const setColor = (hex: string) => {
     setHexDraft(hex);
     onUpdate({ ...settings, brandColor: hex });
   };
 
+  const setLanguage = (lang: AppLanguage) => {
+    onUpdate({ ...settings, language: lang });
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-semibold tracking-tight">Pengaturan</h1>
+        <h1 className="text-[28px] font-semibold tracking-tight">{t.settingsTitle}</h1>
       </div>
 
       {/* 4 tabs */}
       <div className="flex gap-1 border-b" style={{ borderColor: 'var(--border)' }}>
         {([
-          ['umum', 'Umum'],
-          ['dokumen', 'Dokumen'],
-          ['akses', 'Akses'],
-          ['notifikasi', 'Notifikasi'],
+          ['umum', t.tabGeneral],
+          ['dokumen', t.tabDocuments],
+          ['akses', t.tabAccess],
+          ['notifikasi', t.tabNotifications],
         ] as const).map(([key, label]) => {
           const active = tab === key;
           return (
@@ -60,17 +66,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
       {tab === 'umum' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div className="space-y-5">
-            <h2 className="text-[16px] font-bold">Tampilan</h2>
+            <h2 className="text-[16px] font-bold">{t.sectionAppearance}</h2>
+
+            {/* Language Selector */}
+            <div className="grid grid-cols-[155px_minmax(0,1fr)] gap-3 items-start">
+              <div className="text-[13.5px] pt-1.5 inline-flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.languageLabel}</span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="inline-flex flex-wrap gap-2">
+                  {([
+                    ['id', 'Bahasa Indonesia (ID)'],
+                    ['en', 'English (EN)'],
+                  ] as const).map(([code, label]) => {
+                    const active = (settings.language || 'id') === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => setLanguage(code)}
+                        className="h-[38px] px-3.5 rounded-md border text-[13.5px] font-medium transition-colors"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--brand-soft)',
+                                borderColor: 'var(--brand)',
+                                color: 'var(--brand-text)',
+                                fontWeight: 600,
+                              }
+                            : {
+                                backgroundColor: 'var(--surface)',
+                                borderColor: 'var(--border-strong)',
+                                color: 'var(--text)',
+                              }
+                        }
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {t.languageHint}
+                </div>
+              </div>
+            </div>
 
             <div className="grid grid-cols-[155px_minmax(0,1fr)] gap-3 items-start">
               <div className="text-[13.5px] pt-1" style={{ color: 'var(--text-muted)' }}>
-                Format tanggal
+                {t.dateFormatLabel}
               </div>
               <div className="space-y-2 text-[13.8px]">
                 {([
-                  ['short', 'Pendek: 20/12/26'],
-                  ['medium', 'Sedang: 20 Des 2026'],
-                  ['long', 'Panjang: 20 Desember 2026'],
+                  ['short', t.dateShort],
+                  ['medium', t.dateMedium],
+                  ['long', t.dateLong],
                 ] as const).map(([val, label]) => (
                   <label key={val} className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -88,7 +139,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
 
             <div className="grid grid-cols-[155px_minmax(0,1fr)] gap-3 items-start">
               <div className="text-[13.5px]" style={{ color: 'var(--text-muted)' }}>
-                Bilah samping
+                {t.sidebarLabel}
               </div>
               <div className="space-y-2 text-[13.8px]">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -98,10 +149,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     onChange={(e) => onUpdate({ ...settings, slimSidebar: e.target.checked })}
                     className="w-4 h-4 accent-sky-600"
                   />
-                  <span>Gunakan bilah samping ramping (ikon saja)</span>
+                  <span>{t.slimSidebarLabel}</span>
                 </label>
                 <div className="text-xs pt-1" style={{ color: 'var(--text-muted)' }}>
-                  Menu yang ditampilkan:
+                  {t.visibleMenus}
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -110,7 +161,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     onChange={(e) => onUpdate({ ...settings, showSavedViewsInSidebar: e.target.checked })}
                     className="w-4 h-4 accent-sky-600"
                   />
-                  <span>Tampilan Tersimpan</span>
+                  <span>{t.navSavedViews}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -119,14 +170,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     onChange={(e) => onUpdate({ ...settings, showShareLinksInSidebar: e.target.checked })}
                     className="w-4 h-4 accent-sky-600"
                   />
-                  <span>Share Links</span>
+                  <span>{t.navShareLinks}</span>
                 </label>
               </div>
             </div>
 
             <div className="grid grid-cols-[155px_minmax(0,1fr)] gap-3 items-start">
               <div className="text-[13.5px]" style={{ color: 'var(--text-muted)' }}>
-                Mode tampilan
+                {t.displayModeLabel}
               </div>
               <label className="flex items-center gap-2 text-[13.8px] cursor-pointer">
                 <input
@@ -135,13 +186,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                   onChange={(e) => onUpdate({ ...settings, darkMode: e.target.checked })}
                   className="w-4 h-4 accent-sky-600"
                 />
-                <span>Aktifkan mode gelap</span>
+                <span>{t.enableDarkMode}</span>
               </label>
             </div>
 
             <div className="grid grid-cols-[155px_minmax(0,1fr)] gap-3 items-start">
               <div className="text-[13.5px] pt-1.5" style={{ color: 'var(--text-muted)' }}>
-                Warna Tema
+                {t.themeColorLabel}
               </div>
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -174,7 +225,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     className="h-[38px] px-3 rounded-md border text-sm inline-flex items-center gap-1.5 hover:bg-black/5"
                     style={{ borderColor: 'var(--border-strong)' }}
                   >
-                    <Shuffle className="w-3.5 h-3.5" /> Acak
+                    <Shuffle className="w-3.5 h-3.5" /> {t.random}
                   </button>
                   <button
                     type="button"
@@ -182,7 +233,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                     className="h-[38px] px-3 rounded-md border text-sm inline-flex items-center gap-1.5 hover:bg-black/5"
                     style={{ borderColor: 'var(--border-strong)' }}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reset
+                    <RotateCcw className="w-3.5 h-3.5" /> {t.reset}
                   </button>
                 </div>
 
@@ -205,7 +256,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
           </div>
 
           <div className="space-y-5">
-            <h2 className="text-[16px] font-bold">Antrean & Pemrosesan</h2>
+            <h2 className="text-[16px] font-bold">{t.sectionQueue}</h2>
             <label className="flex items-center gap-2 text-[13.8px] cursor-pointer">
               <input
                 type="checkbox"
@@ -213,7 +264,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                 onChange={(e) => onUpdate({ ...settings, autoRefreshTasks: e.target.checked })}
                 className="w-4 h-4 accent-sky-600"
               />
-              <span>Aktifkan muat ulang otomatis pada halaman Tasks</span>
+              <span>{t.autoRefreshTasksLabel}</span>
             </label>
             <label className="flex items-center gap-2 text-[13.8px] cursor-pointer">
               <input
@@ -222,7 +273,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
                 onChange={(e) => onUpdate({ ...settings, enableOcrOnUpload: e.target.checked })}
                 className="w-4 h-4 accent-sky-600"
               />
-              <span>Catat hasil pembacaan OCR otomatis ke halaman Tasks</span>
+              <span>{t.logOcrTasksLabel}</span>
             </label>
           </div>
         </div>
@@ -233,13 +284,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
           className="rounded-lg border p-5 max-w-2xl space-y-3 text-[14px]"
           style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <h2 className="font-bold text-[16px]">Pengarsipan & OCR</h2>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Ekstraksi teks PDF (*text-layer*) dan pemindaian gambar JPG/PNG menggunakan Tesseract OCR aktif pada form Pencatatan Surat Masuk dan Surat Keluar.
-          </p>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Label QR Ordner menggunakan standar ISO/IEC 18004 dan tetap dilindungi autentikasi login saat dipindai.
-          </p>
+          <h2 className="font-bold text-[16px]">{t.docTabHeading}</h2>
+          <p style={{ color: 'var(--text-muted)' }}>{t.docTabP1}</p>
+          <p style={{ color: 'var(--text-muted)' }}>{t.docTabP2}</p>
         </div>
       )}
 
@@ -248,13 +295,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
           className="rounded-lg border p-5 max-w-2xl space-y-3 text-[14px]"
           style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <h2 className="font-bold text-[16px]">Hak Akses Peran</h2>
+          <h2 className="font-bold text-[16px]">{t.accessTabHeading}</h2>
           <ul className="list-disc pl-5 space-y-1.5" style={{ color: 'var(--text-muted)' }}>
             <li>
-              <strong>Petugas & Admin:</strong> Dasbor, Dokumen, Tampilan Disimpan, Atribut (Label, Koresponden, Jenis Surat, Lokasi Ordner), Share Links, Tasks, dan Analitik.
+              <strong>{t.accessStaffLabel}</strong> {t.accessStaffDesc}
             </li>
             <li>
-              <strong>Khusus Admin:</strong> Kelola Pengguna, Audit Log, Sampah, Backup Bulanan, Akses WiFi (LAN), Ekspor Excel, Cetak Buku Agenda, Label QR, dan Pengaturan Sistem.
+              <strong>{t.accessAdminLabel}</strong> {t.accessAdminDesc}
             </li>
           </ul>
         </div>
@@ -265,13 +312,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
           className="rounded-lg border p-5 max-w-2xl space-y-3 text-[14px]"
           style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <h2 className="font-bold text-[16px]">Notifikasi Sistem</h2>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Lonceng di header menampilkan indikator otomatis apabila terdapat surat masuk yang masih menunggu disposisi.
-          </p>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Pengingat backup bulanan tampil pada menu Backup Bulanan (khusus Admin) hingga ekspor arsip bulan berjalan selesai dilakukan.
-          </p>
+          <h2 className="font-bold text-[16px]">{t.notifTabHeading}</h2>
+          <p style={{ color: 'var(--text-muted)' }}>{t.notifTabP1}</p>
+          <p style={{ color: 'var(--text-muted)' }}>{t.notifTabP2}</p>
         </div>
       )}
 
@@ -285,7 +328,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
           className="h-[38px] px-4 rounded-md border text-[13.5px] font-medium hover:bg-black/5"
           style={{ borderColor: 'var(--border-strong)' }}
         >
-          Reset Default
+          {t.resetDefault}
         </button>
         <button
           type="button"
@@ -293,7 +336,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdate, 
           className="h-[38px] px-5 rounded-md text-white text-[13.5px] font-semibold"
           style={{ backgroundColor: 'var(--brand)' }}
         >
-          Simpan
+          {t.save}
         </button>
       </div>
     </div>

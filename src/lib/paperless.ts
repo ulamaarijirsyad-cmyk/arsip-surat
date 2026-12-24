@@ -1,10 +1,12 @@
 export type DateFormatMode = 'short' | 'medium' | 'long';
 export type DocViewMode = 'table' | 'grid' | 'detail';
+export type AppLanguage = 'id' | 'en';
 
 export interface AppSettings {
   brandColor: string;
   darkMode: boolean;
   dateFormat: DateFormatMode;
+  language: AppLanguage;
   slimSidebar: boolean;
   autoRefreshTasks: boolean;
   showSavedViewsInSidebar: boolean;
@@ -75,6 +77,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   brandColor: '#0284c7',
   darkMode: false,
   dateFormat: 'medium',
+  language: 'id',
   slimSidebar: false,
   autoRefreshTasks: true,
   showSavedViewsInSidebar: true,
@@ -154,6 +157,7 @@ export function saveSettings(next: AppSettings): void {
 export function applySettingsToDocument(s: AppSettings): void {
   const root = document.documentElement;
   root.setAttribute('data-theme', s.darkMode ? 'dark' : 'light');
+  root.lang = s.language === 'en' ? 'en' : 'id';
   root.style.setProperty('--brand', s.brandColor || '#0284c7');
   root.style.setProperty('--brand-hover', `color-mix(in srgb, ${s.brandColor || '#0284c7'} 85%, #000)`);
   root.style.setProperty(
@@ -170,7 +174,11 @@ export function applySettingsToDocument(s: AppSettings): void {
   );
 }
 
-export function formatTanggalId(iso: string, mode: DateFormatMode = 'medium'): string {
+export function formatTanggalId(
+  iso: string,
+  mode: DateFormatMode = 'medium',
+  lang: AppLanguage = 'id'
+): string {
   if (!iso) return '-';
   const clean = iso.slice(0, 10);
   const parts = clean.split('-');
@@ -178,11 +186,20 @@ export function formatTanggalId(iso: string, mode: DateFormatMode = 'medium'): s
   const [y, m, d] = parts;
   const mi = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
   const di = parseInt(d, 10);
-  const blnShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const blnLong = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-  ];
+  const blnShort =
+    lang === 'en'
+      ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const blnLong =
+    lang === 'en'
+      ? [
+          'January', 'February', 'March', 'April', 'May', 'June',
+          'July', 'August', 'September', 'October', 'November', 'December',
+        ]
+      : [
+          'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+          'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ];
   if (mode === 'short') return `${d}/${m}/${y.slice(2)}`;
   if (mode === 'long') return `${di} ${blnLong[mi]} ${y}`;
   return `${di} ${blnShort[mi]} ${y}`;

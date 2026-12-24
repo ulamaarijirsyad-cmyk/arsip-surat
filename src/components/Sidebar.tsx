@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { AuthUser } from '../types';
 import { AppSettings, SavedViewItem } from '../lib/paperless';
+import { getUiCopy } from '../lib/i18n';
 
 export type AppViewKey =
   | 'beranda'
@@ -84,6 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const slim = settings.slimSidebar;
   const isAdmin = user.role === 'admin';
   const isPimpinan = user.role === 'pimpinan';
+  const t = getUiCopy(settings.language);
 
   const navBtnClass = (isActive: boolean, isSub = false) =>
     `w-full flex items-center ${slim ? 'justify-center px-0 py-2.5' : isSub ? 'pl-8 pr-3 py-2' : 'px-3 py-2.5'} gap-3 rounded-[7px] text-[13.8px] font-medium transition-colors whitespace-nowrap ${
@@ -145,10 +147,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
           className={navBtnClass(activeView === 'beranda')}
           style={navBtnStyle(activeView === 'beranda')}
-          title="Dasbor"
+          title={t.navDashboard}
         >
           <Home className="w-[17px] h-[17px] shrink-0" />
-          {!slim && <span>Dasbor</span>}
+          {!slim && <span>{t.navDashboard}</span>}
         </button>
 
         <button
@@ -159,10 +161,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
           className={navBtnClass(activeView === 'surat' && !activeSavedViewId)}
           style={navBtnStyle(activeView === 'surat' && !activeSavedViewId)}
-          title="Dokumen"
+          title={t.navDocuments}
         >
           <FileText className="w-[17px] h-[17px] shrink-0" />
-          {!slim && <span>Dokumen</span>}
+          {!slim && <span>{t.navDocuments}</span>}
         </button>
 
         {/* TAMPILAN DISIMPAN */}
@@ -170,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="pt-4">
             {!slim && (
               <div className="px-3 pb-2 text-[10.5px] font-bold uppercase tracking-[0.75px]" style={{ color: 'var(--sidebar-muted)' }}>
-                Tampilan Disimpan
+                {t.navSavedViews}
               </div>
             )}
             <div className="space-y-0.5">
@@ -186,11 +188,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }}
                     className={navBtnClass(active)}
                     style={navBtnStyle(active)}
-                    title={sv.title}
+                    title={t.savedViewTitles[sv.id] || sv.title}
                   >
                     {savedIcon(sv.id)}
                     {!slim && (
-                      <span className="truncate">{sv.title}</span>
+                      <span className="truncate">{t.savedViewTitles[sv.id] || sv.title}</span>
                     )}
                     {badge(savedViewCounts[sv.id] ?? 0)}
                   </button>
@@ -204,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="pt-4">
           {!slim && (
             <div className="px-3 pb-2 text-[10.5px] font-bold uppercase tracking-[0.75px]" style={{ color: 'var(--sidebar-muted)' }}>
-              Kelola
+              {t.navManage}
             </div>
           )}
 
@@ -217,12 +219,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className={navBtnClass(isInAttr)}
               style={navBtnStyle(isInAttr)}
-              title="Atribut"
+              title={t.navAttributes}
             >
               <Layers className="w-[17px] h-[17px] shrink-0" />
               {!slim && (
                 <>
-                  <span>Atribut</span>
+                  <span>{t.navAttributes}</span>
                   <span
                     role="button"
                     tabIndex={0}
@@ -254,7 +256,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   style={navBtnStyle(activeView === 'attr_label')}
                 >
                   <Tag className="w-[15.5px] h-[15.5px] shrink-0" />
-                  <span>Label</span>
+                  <span>{t.navTags}</span>
                 </button>
                 <button
                   type="button"
@@ -263,7 +265,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   style={navBtnStyle(activeView === 'attr_koresponden')}
                 >
                   <Users className="w-[15.5px] h-[15.5px] shrink-0" />
-                  <span>Koresponden</span>
+                  <span>{t.navCorrespondents}</span>
                 </button>
                 <button
                   type="button"
@@ -272,7 +274,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   style={navBtnStyle(activeView === 'attr_jenis')}
                 >
                   <Hash className="w-[15.5px] h-[15.5px] shrink-0" />
-                  <span>Jenis Surat</span>
+                  <span>{t.navDocTypes}</span>
                 </button>
                 <button
                   type="button"
@@ -281,7 +283,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   style={navBtnStyle(activeView === 'attr_ordner')}
                 >
                   <Folder className="w-[15.5px] h-[15.5px] shrink-0" />
-                  <span>Lokasi Ordner</span>
+                  <span>{t.navStoragePaths}</span>
                 </button>
               </div>
             )}
@@ -292,10 +294,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onNavigateView('share'); onCloseMobile(); }}
                 className={navBtnClass(activeView === 'share')}
                 style={navBtnStyle(activeView === 'share')}
-                title="Share Links"
+                title={t.navShareLinks}
               >
                 <Link2 className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Share Links</span>}
+                {!slim && <span>{t.navShareLinks}</span>}
                 {badge(shareCount)}
               </button>
             )}
@@ -306,10 +308,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => { onNavigateView('tasks'); onCloseMobile(); }}
               className={navBtnClass(activeView === 'tasks')}
               style={navBtnStyle(activeView === 'tasks')}
-              title="Tasks"
+              title={t.navTasks}
             >
               <ListChecks className="w-[17px] h-[17px] shrink-0" />
-              {!slim && <span>Tasks</span>}
+              {!slim && <span>{t.navTasks}</span>}
               {badge(tasksCount)}
             </button>
 
@@ -318,10 +320,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => { onNavigateView('analytics'); onCloseMobile(); }}
               className={navBtnClass(activeView === 'analytics')}
               style={navBtnStyle(activeView === 'analytics')}
-              title="Analitik"
+              title={t.navAnalytics}
             >
               <BarChart3 className="w-[17px] h-[17px] shrink-0" />
-              {!slim && <span>Analitik</span>}
+              {!slim && <span>{t.navAnalytics}</span>}
             </button>
 
             {isPimpinan && (
@@ -330,10 +332,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onNavigateView('dashboard'); onCloseMobile(); }}
                 className={navBtnClass(activeView === 'dashboard')}
                 style={navBtnStyle(activeView === 'dashboard')}
-                title="Dashboard Pimpinan"
+                title={t.navExecutiveDashboard}
               >
                 <BarChart3 className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Dashboard Pimpinan</span>}
+                {!slim && <span>{t.navExecutiveDashboard}</span>}
               </button>
             )}
           </div>
@@ -344,7 +346,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="pt-4">
             {!slim && (
               <div className="px-3 pb-2 text-[10.5px] font-bold uppercase tracking-[0.75px]" style={{ color: 'var(--sidebar-muted)' }}>
-                Administrasi
+                {t.navAdministration}
               </div>
             )}
             <div className="space-y-0.5">
@@ -353,10 +355,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onNavigateView('users'); onCloseMobile(); }}
                 className={navBtnClass(activeView === 'users')}
                 style={navBtnStyle(activeView === 'users')}
-                title="Kelola Pengguna"
+                title={t.navUsers}
               >
                 <Users className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Kelola Pengguna</span>}
+                {!slim && <span>{t.navUsers}</span>}
               </button>
 
               <button
@@ -364,10 +366,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onNavigateView('audit'); onCloseMobile(); }}
                 className={navBtnClass(activeView === 'audit')}
                 style={navBtnStyle(activeView === 'audit')}
-                title="Audit Log"
+                title={t.navAuditLog}
               >
                 <ShieldAlert className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Audit Log</span>}
+                {!slim && <span>{t.navAuditLog}</span>}
               </button>
 
               <button
@@ -375,10 +377,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onNavigateView('trash'); onCloseMobile(); }}
                 className={navBtnClass(activeView === 'trash')}
                 style={navBtnStyle(activeView === 'trash')}
-                title="Sampah"
+                title={t.navTrash}
               >
                 <Trash2 className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Sampah</span>}
+                {!slim && <span>{t.navTrash}</span>}
                 {badge(trashCount)}
               </button>
 
@@ -387,12 +389,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onOpenBackupModal?.(); onCloseMobile(); }}
                 className={navBtnClass(false)}
                 style={navBtnStyle(false)}
-                title="Backup Bulanan"
+                title={t.navMonthlyBackup}
               >
                 <Archive className="w-[17px] h-[17px] shrink-0" />
                 {!slim && (
                   <>
-                    <span>Backup Bulanan</span>
+                    <span>{t.navMonthlyBackup}</span>
                     {needsMonthlyBackup && (
                       <span className="ml-auto w-2 h-2 rounded-full bg-amber-400" title="Belum backup bulan ini" />
                     )}
@@ -405,10 +407,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onOpenLanModal(); onCloseMobile(); }}
                 className={navBtnClass(false)}
                 style={navBtnStyle(false)}
-                title="Akses WiFi (LAN)"
+                title={t.navLanWifi}
               >
                 <Wifi className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Akses WiFi (LAN)</span>}
+                {!slim && <span>{t.navLanWifi}</span>}
               </button>
 
               <button
@@ -416,10 +418,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => { onNavigateView('settings'); onCloseMobile(); }}
                 className={navBtnClass(activeView === 'settings')}
                 style={navBtnStyle(activeView === 'settings')}
-                title="Pengaturan"
+                title={t.settings}
               >
                 <Settings className="w-[17px] h-[17px] shrink-0" />
-                {!slim && <span>Pengaturan</span>}
+                {!slim && <span>{t.settings}</span>}
               </button>
             </div>
           </div>
@@ -440,7 +442,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={onToggleSlim}
           className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center border border-white/10 hover:bg-white/10 transition-colors ml-auto"
-          title={slim ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          title={slim ? t.expandSidebar : t.collapseSidebar}
           style={{ color: 'var(--sidebar-text)' }}
         >
           {slim ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}

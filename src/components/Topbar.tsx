@@ -12,6 +12,8 @@ import {
   Menu,
 } from 'lucide-react';
 import { AuthUser } from '../types';
+import type { AppLanguage } from '../lib/paperless';
+import { getUiCopy } from '../lib/i18n';
 
 interface TopbarProps {
   user: AuthUser;
@@ -25,6 +27,7 @@ interface TopbarProps {
   onOpenSettings: () => void;
   onToggleDarkMode: () => void;
   darkMode: boolean;
+  language?: AppLanguage;
   pendingCount: number;
   onLogout: () => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
@@ -42,6 +45,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   onOpenSettings,
   onToggleDarkMode,
   darkMode,
+  language = 'id',
   pendingCount,
   onLogout,
   searchInputRef,
@@ -50,6 +54,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const isAdmin = user.role === 'admin';
   const canWrite = user.role === 'admin' || user.role === 'petugas';
+  const t = getUiCopy(language);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -71,7 +76,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         type="button"
         onClick={onOpenMobileMenu}
         className="lg:hidden p-2 rounded-md hover:bg-white/15 transition-colors"
-        aria-label="Buka menu"
+        aria-label={t.openMenu}
       >
         <Menu className="w-5 h-5" />
       </button>
@@ -104,7 +109,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari nomor surat, perihal, instansi..."
+            placeholder={t.searchPlaceholder}
             className="w-full h-[38px] pl-9 pr-16 rounded-md bg-black/20 border border-white/25 text-white placeholder:text-white/75 text-sm outline-none focus:bg-black/30 focus:border-white/60 transition-colors"
           />
           <kbd className="hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/15 border border-white/25 text-white/90 pointer-events-none">
@@ -119,7 +124,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             className="h-[38px] px-3.5 rounded-md bg-white/15 hover:bg-white/25 border border-white/30 text-white text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
             <Upload className="w-4 h-4" />
-            <span className="hidden sm:inline">Unggah</span>
+            <span className="hidden sm:inline">{t.upload}</span>
           </button>
         )}
       </div>
@@ -130,7 +135,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           <button
             type="button"
             onClick={onOpenLan}
-            title="Akses WiFi Kantor (LAN)"
+            title={t.lanAccess}
             className="w-9 h-9 rounded-md flex items-center justify-center hover:bg-white/15 transition-colors"
           >
             <Wifi className="w-4 h-4" />
@@ -140,7 +145,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         <button
           type="button"
           onClick={onGoDashboard}
-          title={pendingCount > 0 ? `${pendingCount} surat menunggu disposisi` : 'Tidak ada notifikasi baru'}
+          title={pendingCount > 0 ? t.pendingNotification(pendingCount) : t.noNotification}
           className="relative w-9 h-9 rounded-md flex items-center justify-center hover:bg-white/15 transition-colors"
         >
           <Bell className="w-4 h-4" />
@@ -189,7 +194,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm hover:bg-black/5 transition-colors text-left"
               >
                 {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                <span>{darkMode ? 'Mode Terang' : 'Mode Gelap'}</span>
+                <span>{darkMode ? t.lightMode : t.darkMode}</span>
               </button>
 
               {isAdmin && (
@@ -202,7 +207,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm hover:bg-black/5 transition-colors text-left"
                 >
                   <Settings className="w-4 h-4" />
-                  <span>Pengaturan</span>
+                  <span>{t.settings}</span>
                 </button>
               )}
 
@@ -217,7 +222,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-rose-600 hover:bg-rose-500/10 transition-colors text-left font-medium"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Keluar</span>
+                <span>{t.signOut}</span>
               </button>
             </div>
           )}

@@ -10,7 +10,8 @@ import {
   Printer,
 } from 'lucide-react';
 import { AuthUser, SuratItem } from '../types';
-import { DateFormatMode, TagItem, formatTanggalId } from '../lib/paperless';
+import { AppLanguage, DateFormatMode, TagItem, formatTanggalId } from '../lib/paperless';
+import { getUiCopy } from '../lib/i18n';
 import { SuratMiniPreview } from './SuratMiniPreview';
 
 interface DashboardPaperlessProps {
@@ -20,6 +21,7 @@ interface DashboardPaperlessProps {
   totalKeluar: number;
   totalNonTte: number;
   dateFormat: DateFormatMode;
+  language?: AppLanguage;
   tags: TagItem[];
   suratTagMap: Record<string, string[]>;
   onOpenDetail: (item: SuratItem) => void;
@@ -38,6 +40,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
   totalKeluar,
   totalNonTte,
   dateFormat,
+  language = 'id',
   tags,
   suratTagMap,
   onOpenDetail,
@@ -49,6 +52,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
   onPrintQr,
 }) => {
   const isAdmin = user.role === 'admin';
+  const t = getUiCopy(language);
   const pending = items.filter(
     (s) => s.jenis === 'masuk' && s.statusDisposisi !== 'Selesai Ditindaklanjuti'
   );
@@ -92,9 +96,9 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-3">
-          <h1 className="text-[28px] font-semibold tracking-tight">Dasbor</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight">{t.dashboardTitle}</h1>
           <span className="text-[14.5px]" style={{ color: 'var(--text-muted)' }}>
-            Halo {user.full_name || user.username}, selamat datang ke SI-ARSIP
+            {t.dashboardGreeting(user.full_name || user.username)}
           </span>
         </div>
         {isAdmin && (
@@ -106,7 +110,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
               style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>Ekspor Excel</span>
+              <span>{t.exportExcel}</span>
             </button>
             <button
               type="button"
@@ -115,7 +119,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
               style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border-strong)' }}
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak Buku Agenda</span>
+              <span>{t.printAgenda}</span>
             </button>
           </div>
         )}
@@ -135,7 +139,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
             >
               <div className="flex items-center gap-2 font-semibold text-[14.5px]">
                 <Clock className="w-4 h-4 text-brand" />
-                <span>Baru Ditambahkan</span>
+                <span>{t.recentlyAdded}</span>
                 <span
                   className="text-xs font-bold px-2 py-0.5 rounded-full border"
                   style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
@@ -148,13 +152,13 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                 onClick={onOpenAllDocs}
                 className="text-[13px] font-semibold text-brand hover:underline"
               >
-                Tampilkan semua
+                {t.showAll}
               </button>
             </div>
 
             {recent.length === 0 ? (
               <div className="p-8 text-center text-sm italic" style={{ color: 'var(--text-muted)' }}>
-                Belum ada dokumen arsip.
+                {t.noDocsYet}
               </div>
             ) : (
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -200,7 +204,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                           {(s.jenis === 'masuk' ? s.asalPengirim : s.tujuanSurat) || 'Surat'}: {s.perihal}
                         </button>
                         <div className="text-[11.5px] mt-auto mb-2 truncate" style={{ color: 'var(--text-muted)' }}>
-                          {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat)}
+                          {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat, language)}
                         </div>
                         <div
                           className="grid grid-cols-3 border-t -mx-2.5 -mb-2.5"
@@ -210,7 +214,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                             type="button"
                             disabled={!isAdmin}
                             onClick={() => isAdmin && onPrintQr(s)}
-                            title={isAdmin ? 'Cetak Label QR' : 'Khusus Admin'}
+                            title={isAdmin ? t.printQrLabel : t.adminOnly}
                             className="h-8 flex items-center justify-center border-r hover:bg-black/5 disabled:opacity-30 transition-colors"
                             style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
                           >
@@ -219,7 +223,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDetail(s)}
-                            title="Detail & Pratinjau"
+                            title={t.detailPreview}
                             className="h-8 flex items-center justify-center border-r hover:bg-black/5 transition-colors"
                             style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
                           >
@@ -228,7 +232,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDetail(s)}
-                            title="Lihat Lampiran"
+                            title={t.viewAttachment}
                             className="h-8 flex items-center justify-center hover:bg-black/5 transition-colors"
                             style={{ color: 'var(--text-muted)' }}
                           >
@@ -254,7 +258,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
             >
               <div className="flex items-center gap-2 font-semibold text-[14.5px]">
                 <Inbox className="w-4 h-4 text-brand" />
-                <span>Kotak Masuk Disposisi</span>
+                <span>{t.dispositionInbox}</span>
                 <span
                   className="text-xs font-bold px-2 py-0.5 rounded-full border"
                   style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
@@ -267,13 +271,13 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                 onClick={onOpenDisposisiView}
                 className="text-[13px] font-semibold text-brand hover:underline"
               >
-                Tampilkan semua
+                {t.showAll}
               </button>
             </div>
 
             {pending.length === 0 ? (
               <div className="p-8 text-center text-sm italic" style={{ color: 'var(--text-muted)' }}>
-                Tidak ada surat masuk yang menunggu disposisi.
+                {t.noPendingDisposition}
               </div>
             ) : (
               <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
@@ -309,7 +313,7 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
                           ))}
                         </div>
                         <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-                          {s.nomorSurat} · {s.kategori} · {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat)}
+                          {s.nomorSurat} · {s.kategori} · {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, dateFormat, language)}
                         </div>
                         <p className="text-[13px] leading-relaxed line-clamp-3" style={{ color: 'var(--text-muted)' }}>
                           {s.ringkasanIsi || s.perihal}
@@ -333,10 +337,10 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
           >
             <div className="flex items-center justify-center gap-2 font-semibold text-[14px]">
               <Upload className="w-4 h-4 text-brand" />
-              <span>Unggah dokumen</span>
+              <span>{t.uploadDocument}</span>
             </div>
             <div className="text-xs italic mt-1" style={{ color: 'var(--text-muted)' }}>
-              atau klik untuk unggah massal OCR
+              {t.uploadBulkHint}
             </div>
           </button>
 
@@ -345,23 +349,23 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
             style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
           >
             <div className="px-4 py-3 border-b font-semibold text-[14.5px]" style={{ borderColor: 'var(--border)' }}>
-              Statistik
+              {t.statistics}
             </div>
             <div className="px-4 py-2 text-[13.5px]">
               <div className="flex items-center justify-between py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-                <span>Surat menunggu disposisi</span>
+                <span>{t.pendingDisposition}</span>
                 <span className="text-xs font-bold text-white px-2.5 py-0.5 rounded-full" style={{ backgroundColor: 'var(--brand)' }}>
                   {pending.length}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-                <span>Total dokumen</span>
+                <span>{t.totalDocuments}</span>
                 <span className="text-xs font-bold text-white px-2.5 py-0.5 rounded-full" style={{ backgroundColor: 'var(--brand)' }}>
                   {totalDocs}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-                <span>Surat keluar Non-TTE</span>
+                <span>{t.outgoingNonTte}</span>
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}>
                   {totalNonTte}
                 </span>
@@ -376,29 +380,29 @@ export const DashboardPaperless: React.FC<DashboardPaperlessProps> = ({
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] mb-3" style={{ color: 'var(--text-muted)' }}>
                 <span className="inline-flex items-center gap-1">
                   <i className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: 'var(--brand)' }} />
-                  Masuk ({masukPct}%)
+                  {t.incoming} ({masukPct}%)
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <i className="w-2 h-2 rounded-full inline-block bg-blue-600" />
-                  Keluar ({keluarPct}%)
+                  {t.outgoing} ({keluarPct}%)
                 </span>
               </div>
 
               <div className="border-t pt-1" style={{ borderColor: 'var(--border)' }}>
                 <div className="flex items-center justify-between py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-                  <span>Label</span>
+                  <span>{t.navTags}</span>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full border" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}>
                     {tags.length}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-                  <span>Koresponden</span>
+                  <span>{t.navCorrespondents}</span>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full border" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}>
                     {uniqueInstansi}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <span>Jenis Surat</span>
+                  <span>{t.navDocTypes}</span>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full border" style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}>
                     2
                   </span>

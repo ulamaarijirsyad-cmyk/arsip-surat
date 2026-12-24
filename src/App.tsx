@@ -43,6 +43,7 @@ import { apiFetch, ApiError, type ApiErrorKind } from './lib/api';
 import { uploadLampiran } from './lib/documents';
 import { buatDisposisi } from './lib/disposisi';
 import { Sidebar, type AppViewKey } from './components/Sidebar';
+import { getUiCopy } from './lib/i18n';
 import { Topbar } from './components/Topbar';
 import { DashboardPaperless } from './components/DashboardPaperless';
 import { SuratMiniPreview } from './components/SuratMiniPreview';
@@ -1303,6 +1304,7 @@ export default function App() {
             onOpenSettings={() => setActiveView('settings')}
             onToggleDarkMode={() => setSettings((prev) => ({ ...prev, darkMode: !prev.darkMode }))}
             darkMode={settings.darkMode}
+            language={settings.language}
             pendingCount={pendingDisposisiCount}
             onLogout={handleLogout}
             searchInputRef={searchInputRef}
@@ -1342,6 +1344,7 @@ export default function App() {
                   totalKeluar={totalKeluar}
                   totalNonTte={totalNonTTE}
                   dateFormat={settings.dateFormat}
+                  language={settings.language}
                   tags={tags}
                   suratTagMap={suratTagMap}
                   onOpenDetail={handleSelectDetail}
@@ -1428,7 +1431,7 @@ export default function App() {
                   settings={settings}
                   onUpdate={(next) => setSettings(next)}
                   onSaved={() => {
-                    setFlash('Pengaturan tampilan berhasil disimpan.');
+                    setFlash(getUiCopy(settings.language).settingsSavedFlash);
                     setFlashIsError(false);
                   }}
                 />
@@ -1643,7 +1646,7 @@ export default function App() {
                               {(s.jenis === 'masuk' ? s.asalPengirim : s.tujuanSurat) || 'Surat'}: {s.perihal}
                             </div>
                             <div className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-                              {s.nomorSurat} · {s.kategori} · {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, settings.dateFormat)}
+                              {s.nomorSurat} · {s.kategori} · {formatTanggalId(s.tanggalDiterimaAtauKirim || s.tanggalSurat, settings.dateFormat, settings.language)}
                             </div>
                             {s.ringkasanIsi && (
                               <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>
