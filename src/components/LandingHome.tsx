@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -88,11 +88,52 @@ const MOCK_CARDS = [
   { title: 'Pemberitahuan Layanan', sender: 'Setda Provinsi', tag: 'Disposisi', color: '#d97706' },
 ];
 
+const NAV_ITEMS = [
+  { id: 'top', label: 'Beranda' },
+  { id: 'fitur', label: 'Fitur' },
+  { id: 'alur', label: 'Alur Kerja' },
+  { id: 'keunggulan', label: 'Keunggulan' },
+] as const;
+
+type NavSectionId = (typeof NAV_ITEMS)[number]['id'];
+
 export const LandingHome: React.FC<LandingHomeProps> = ({
   onGoLogin,
   darkMode,
   onToggleDarkMode,
 }) => {
+  const [activeSection, setActiveSection] = useState<NavSectionId>('top');
+
+  useEffect(() => {
+    const ids = NAV_ITEMS.map((n) => n.id);
+    const onScroll = () => {
+      const scrollPos = window.scrollY + 140;
+      let current: NavSectionId = 'top';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= scrollPos) {
+          current = id;
+        }
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+        current = 'keunggulan';
+      }
+      setActiveSection(current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, id: NavSectionId) => {
+    e.preventDefault();
+    setActiveSection(id);
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div
       className="min-h-screen flex flex-col"
@@ -116,18 +157,41 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
           </a>
 
           <nav
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
-            style={{ color: 'var(--text-muted)' }}
+            className="hidden md:flex items-center gap-1 p-1 rounded-xl border"
+            style={{
+              backgroundColor: 'var(--surface-2)',
+              borderColor: 'var(--border)',
+            }}
           >
-            <a href="#fitur" className="hover:text-brand transition-colors">
-              Fitur
-            </a>
-            <a href="#alur" className="hover:text-brand transition-colors">
-              Alur Kerja
-            </a>
-            <a href="#keunggulan" className="hover:text-brand transition-colors">
-              Keunggulan
-            </a>
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => handleNavClick(e, item.id)}
+                  className={`relative px-3.5 py-1.5 rounded-lg text-[13px] transition-all ${
+                    isActive ? 'font-semibold shadow-2xs' : 'font-medium hover:opacity-100 opacity-75'
+                  }`}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: 'var(--brand-soft)',
+                          color: 'var(--brand-text)',
+                        }
+                      : { color: 'var(--text-muted)' }
+                  }
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full"
+                      style={{ backgroundColor: 'var(--brand)' }}
+                    />
+                  )}
+                </a>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
