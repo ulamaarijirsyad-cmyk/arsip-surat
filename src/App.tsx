@@ -92,6 +92,7 @@ import { RancanganCapstoneModal } from './components/RancanganCapstoneModal';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { BackupBulananModal, LAST_BACKUP_MONTH_KEY } from './components/BackupBulananModal';
 import { LoginForm } from './components/LoginForm';
+import { LandingHome } from './components/LandingHome';
 import { BerandaView } from './components/BerandaView';
 import { exportToCSV } from './mockData';
 import { printLabelOrdner } from './lib/printDisposisi';
@@ -358,6 +359,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -396,6 +398,7 @@ export default function App() {
     }
     setUser(null);
     setAuthNotice('');
+    setShowLogin(false);
     setActiveView('beranda');
     setMasukItems([]);
     setPagination({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 0 });
@@ -412,6 +415,7 @@ export default function App() {
   /** Dipanggil saat API menjawab 401 di tengah sesi. */
   const handleSessionExpired = () => {
     setUser(null);
+    setShowLogin(true);
     setActiveView('beranda');
     setAuthNotice('Anda belum login atau sesi telah berakhir.');
   };
@@ -1267,7 +1271,21 @@ export default function App() {
           Memeriksa sesi login...
         </div>
       ) : !user ? (
-        <LoginForm onLogin={handleLogin} notice={authNotice} />
+        showLogin ? (
+          <LoginForm
+            onLogin={handleLogin}
+            notice={authNotice}
+            onBack={() => setShowLogin(false)}
+          />
+        ) : (
+          <LandingHome
+            onGoLogin={() => setShowLogin(true)}
+            darkMode={settings.darkMode}
+            onToggleDarkMode={() =>
+              setSettings((prev) => ({ ...prev, darkMode: !prev.darkMode }))
+            }
+          />
+        )
       ) : (
         <div className="min-h-screen flex flex-col">
           <Topbar

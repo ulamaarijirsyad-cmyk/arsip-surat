@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Eye,
   EyeOff,
@@ -16,12 +17,13 @@ import { ApiError } from '../lib/api';
 interface LoginFormProps {
   onLogin: (username: string, password: string) => Promise<void>;
   notice?: string;
+  onBack?: () => void;
 }
 
 const LOCAL_MAX_ATTEMPTS = 5;
 const LOCAL_COOLDOWN_SECONDS = 30;
 
-export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice }) => {
+export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice, onBack }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -94,7 +96,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice }) => {
         className="hidden lg:flex lg:col-span-7 relative overflow-hidden flex-col justify-between p-12 text-white"
         style={{
           background:
-            'radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--brand) 65%, #34d399) 0%, transparent 45%), radial-gradient(circle at 85% 85%, color-mix(in srgb, var(--brand) 55%, #0f172a) 0%, transparent 50%), linear-gradient(145deg, #101518 0%, color-mix(in srgb, var(--brand) 48%, #0d1317) 58%, #0c1013 100%)',
+            'radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--brand) 65%, #38bdf8) 0%, transparent 45%), radial-gradient(circle at 85% 85%, color-mix(in srgb, var(--brand) 55%, #0f172a) 0%, transparent 50%), linear-gradient(145deg, #101518 0%, color-mix(in srgb, var(--brand) 48%, #0d1317) 58%, #0c1013 100%)',
         }}
       >
         {/* Subtle dot grid */}
@@ -111,7 +113,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice }) => {
           <img
             src="/siarsip-banner-dark.png"
             alt="SI-ARSIP"
-            className="h-11 w-auto object-contain select-none"
+            className="h-12 w-auto object-contain select-none"
           />
           <span className="text-[11px] font-semibold tracking-widest uppercase px-3 py-1 rounded-full bg-white/10 border border-white/15 backdrop-blur-xs">
             Arsip Digital
@@ -129,7 +131,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice }) => {
 
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl bg-white/8 border border-white/12 p-3.5 backdrop-blur-xs">
-              <ScanText className="w-5 h-5 mb-2 text-emerald-300" />
+              <ScanText className="w-5 h-5 mb-2 text-sky-300" />
               <div className="text-xs font-semibold">OCR Otomatis</div>
               <div className="text-[11px] text-white/65 mt-0.5">Baca PDF & gambar</div>
             </div>
@@ -158,6 +160,17 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice }) => {
         className="lg:col-span-5 flex flex-col justify-center px-6 sm:px-12 lg:px-14 py-10 relative"
         style={{ backgroundColor: 'var(--surface)' }}
       >
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="absolute top-6 left-6 sm:left-12 lg:left-14 inline-flex items-center gap-1.5 text-xs font-medium hover:text-brand transition-colors"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Kembali ke Beranda</span>
+          </button>
+        )}
         <div className="w-full max-w-[380px] mx-auto">
           {/* Mobile brand */}
           <div className="flex lg:hidden justify-center mb-8">
