@@ -251,7 +251,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               }}
             >
               <FolderArchive className="w-3.5 h-3.5" />
-              <span>Sistem Pengarsipan Surat Operasional</span>
+              <span>Sistem Informasi Pengarsipan Surat Operasional</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.15]">
@@ -588,7 +588,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
-            <div className="font-semibold text-sm">SI-ARSIP — Sistem Pengarsipan Surat Operasional</div>
+            <div className="font-semibold text-sm">SI-ARSIP — Sistem Informasi Pengarsipan Surat Operasional</div>
             <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
               © {new Date().getFullYear()} SI-ARSIP. Seluruh data arsip dikelola secara internal.
             </div>

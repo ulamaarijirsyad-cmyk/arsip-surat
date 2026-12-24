@@ -151,7 +151,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin, notice, onBack })
         {/* Footer note */}
         <div className="relative z-10 flex items-center justify-between text-xs text-white/55 pt-4 border-t border-white/10">
           <span>© {new Date().getFullYear()} SI-ARSIP</span>
-          <span>Sistem Pengarsipan Surat Operasional</span>
+          <span>Sistem Informasi Pengarsipan Surat Operasional</span>
         </div>
       </div>
 
