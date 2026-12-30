@@ -3,22 +3,31 @@ import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  DatabaseBackup,
   FileSearch,
+  FileSpreadsheet,
   FileText,
   FolderArchive,
+  Globe,
+  History,
   Inbox,
   Layers,
   Mail,
   Moon,
+  Palette,
   Printer,
   QrCode,
   ScanText,
   ShieldCheck,
   Sun,
   Upload,
+  UserCheck,
+  Users,
   Wifi,
+  XCircle,
 } from 'lucide-react';
 
 interface LandingHomeProps {
@@ -27,36 +36,72 @@ interface LandingHomeProps {
   onToggleDarkMode: () => void;
 }
 
+const HERO_HIGHLIGHTS = [
+  { value: '1 = 1', label: 'Unggah Massal Otomatis', sub: 'Tiap file jadi satu surat' },
+  { value: 'OCR', label: 'Ekstraksi PDF & Foto', sub: 'Nomor, tanggal & pengirim' },
+  { value: 'QR ISO', label: 'Label Ordner Fisik', sub: 'ISO/IEC 18004 siap cetak' },
+  { value: '2 Peran', label: 'Admin & Petugas', sub: 'Hak akses terpisah rapi' },
+];
+
+const BEFORE_ITEMS = [
+  'Pencatatan surat masuk & keluar dilakukan manual di buku agenda terpisah.',
+  'Pencarian nomor surat atau lampiran lama memakan waktu karena harus membuka map fisik satu per satu.',
+  'Status disposisi dan tindak lanjut sulit dipantau saat berkas berpindah meja.',
+  'Rekap laporan bulanan dan penelusuran riwayat perubahan data rawan terlewat.',
+];
+
+const AFTER_ITEMS = [
+  'Unggah banyak berkas PDF/foto sekaligus—sistem memisahkan tiap file otomatis dan membaca metadata dengan OCR.',
+  'Cari surat instan lewat Ctrl+K berdasarkan nomor, perihal, instansi pengirim, label, maupun tanggal.',
+  'Alur disposisi terpantau dalam satu kotak masuk dengan status Belum Didisposisi, Diteruskan, hingga Selesai.',
+  'Statistik real-time, ekspor Excel/CSV, buku agenda siap cetak, Audit Log, dan Backup Bulanan tersedia terpusat.',
+];
+
 const FEATURES = [
   {
     icon: Upload,
     title: 'Unggah Massal 1 File = 1 Surat',
-    desc: 'Seret puluhan PDF atau foto surat sekaligus; sistem otomatis memisahkan tiap file menjadi satu arsip tersendiri.',
+    desc: 'Seret puluhan PDF atau foto surat sekaligus; sistem otomatis memisahkan tiap file menjadi satu arsip tersendiri tanpa pencampuran lampiran.',
   },
   {
     icon: ScanText,
     title: 'Ekstraksi OCR Otomatis',
-    desc: 'Membaca nomor surat, tanggal, pengirim, perihal, dan kategori langsung dari teks PDF maupun hasil pindai gambar.',
+    desc: 'Membaca nomor surat, tanggal, pengirim, perihal, dan kategori langsung dari teks PDF maupun hasil pindai gambar JPG/PNG.',
   },
   {
     icon: Inbox,
     title: 'Alur Disposisi Terpantau',
-    desc: 'Catat instruksi pimpinan, pantau status tindak lanjut, dan lihat daftar surat yang menunggu disposisi dalam satu layar.',
+    desc: 'Catat instruksi pimpinan, pantau status tindak lanjut, dan lihat daftar surat yang menunggu disposisi dalam satu layar ringkas.',
   },
   {
     icon: QrCode,
     title: 'Label QR ISO & Buku Agenda',
-    desc: 'Cetak stiker QR untuk map/ordner fisik yang langsung membuka detail surat saat dipindai, plus cetak lembar disposisi.',
+    desc: 'Cetak stiker QR standar ISO/IEC 18004 untuk map/ordner fisik yang langsung membuka detail surat saat dipindai, plus cetak lembar disposisi.',
   },
   {
     icon: FileSearch,
     title: 'Pencarian Instan (Ctrl+K)',
-    desc: 'Temukan arsip berdasarkan nomor surat, perihal, instansi pengirim, kategori, rentang tanggal, atau status lampiran.',
+    desc: 'Temukan arsip dalam hitungan detik berdasarkan nomor surat, perihal, instansi pengirim, kategori, rentang tanggal, atau status lampiran.',
   },
   {
     icon: ShieldCheck,
     title: 'Hak Akses Admin & Petugas',
-    desc: 'Pemisahan peran yang jelas antara petugas pencatatan harian dan administrator pengelola pengguna, audit log, dan backup.',
+    desc: 'Pemisahan peran yang jelas antara petugas pencatatan harian dan administrator pengelola pengguna, audit log, dan cadangan sistem.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Analitik & Rasio TTE',
+    desc: 'Pantau tren surat masuk dan keluar bulanan, distribusi kategori surat, serta rasio dokumen bertanda tangan elektronik (TTE).',
+  },
+  {
+    icon: FileSpreadsheet,
+    title: 'Ekspor Excel & Cetak Siap Pakai',
+    desc: 'Unduh rekap arsip ke format Excel/CSV untuk pelaporan berkala dan cetak Buku Agenda maupun lembar disposisi resmi langsung dari aplikasi.',
+  },
+  {
+    icon: DatabaseBackup,
+    title: 'Sampah, Audit Log & Backup',
+    desc: 'Dokumen yang dihapus tersimpan sementara di Sampah, setiap aktivitas tercatat di Audit Log, dan admin dapat menjalankan Backup Bulanan.',
   },
 ];
 
@@ -64,22 +109,95 @@ const WORKFLOW_STEPS = [
   {
     step: '01',
     title: 'Unggah / Pindai Berkas',
-    desc: 'Masukkan satu atau puluhan file PDF, JPG, atau PNG melalui menu Unggah Massal.',
+    desc: 'Masukkan satu atau puluhan file PDF, JPG, atau PNG melalui menu Unggah Massal dari komputer maupun perangkat pemindai.',
   },
   {
     step: '02',
-    title: 'Pembacaan Metadata',
-    desc: 'OCR mengekstrak nomor, tanggal, pengirim, perihal, dan mengelompokkan kategori secara otomatis.',
+    title: 'Pembacaan Metadata OCR',
+    desc: 'Sistem otomatis mengekstrak nomor surat, tanggal, pengirim, perihal, serta menyarankan kategori arsip secara cepat.',
   },
   {
     step: '03',
-    title: 'Disposisi & Pengarsipan',
-    desc: 'Tambahkan catatan disposisi, label warna, dan cetak kode QR untuk penyimpanan ordner fisik.',
+    title: 'Disposisi & Label Fisik',
+    desc: 'Tambahkan catatan disposisi, label warna, lokasi ordner, dan cetak kode QR untuk memudahkan pelacakan arsip fisik.',
   },
   {
     step: '04',
-    title: 'Cari, Analitik & Backup',
-    desc: 'Pantau statistik arsip bulanan, ekspor laporan Excel/CSV, dan simpan cadangan rutin.',
+    title: 'Cari, Laporkan & Backup',
+    desc: 'Temukan surat kapan saja lewat pencarian instan, pantau grafik bulanan, ekspor laporan, dan simpan cadangan rutin.',
+  },
+];
+
+const ROLE_PETUGAS = [
+  'Akses Dasbor & ringkasan surat menunggu disposisi',
+  'Unggah, lihat, cari, dan filter Dokumen arsip',
+  'Kelola Kotak Masuk Disposisi & daftar Tasks',
+  'Atur Label, Koresponden, Jenis Surat & Lokasi Ordner',
+  'Gunakan Tampilan Disimpan & Share Links dokumen',
+];
+
+const ROLE_ADMIN = [
+  'Seluruh akses yang dimiliki Petugas Arsip',
+  'Kelola Pengguna (tambah, atur peran, nonaktifkan akun)',
+  'Pantau Audit Log & riwayat aktivitas sistem',
+  'Kelola Sampah (pulihkan atau hapus permanen)',
+  'Backup Bulanan, Akses WiFi (LAN) & Pengaturan sistem',
+  'Ekspor Excel, Cetak Buku Agenda & cetak massal Label QR',
+];
+
+const EXTRAS = [
+  {
+    icon: Wifi,
+    title: 'Akses WiFi (LAN) Kantor',
+    desc: 'Perangkat lain di jaringan lokal kantor bisa ikut membuka aplikasi dengan cepat tanpa instalasi tambahan.',
+  },
+  {
+    icon: Palette,
+    title: 'Warna Tema Kustom',
+    desc: 'Pilih warna aksen favorit langsung dari Pengaturan dan seluruh antarmuka—termasuk animasi Beranda—menyesuaikan otomatis.',
+  },
+  {
+    icon: Globe,
+    title: 'Dwibahasa ID / EN',
+    desc: 'Dukungan Bahasa Indonesia dan English di menu Pengaturan untuk kenyamanan tim lintas kebutuhan.',
+  },
+  {
+    icon: Printer,
+    title: 'Cetak Lembar Disposisi',
+    desc: 'Format cetak rapi untuk lembar disposisi, buku agenda, serta label stiker QR siap tempel pada ordner.',
+  },
+  {
+    icon: Layers,
+    title: 'Tampilan Disimpan',
+    desc: 'Simpan kombinasi filter favorit seperti Kotak Masuk Disposisi, Perlu Tindak Lanjut, atau Arsip Undangan.',
+  },
+  {
+    icon: History,
+    title: 'Mode Terang & Gelap',
+    desc: 'Default terang yang bersih dan nyaman dibaca, dengan opsi Mode Gelap penuh yang dapat diganti satu klik.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'Format berkas apa saja yang didukung SI-ARSIP?',
+    a: 'Aplikasi mendukung dokumen PDF maupun foto hasil pindai berformat JPG dan PNG. Setiap file akan dibaca teksnya secara otomatis melalui OCR.',
+  },
+  {
+    q: 'Bagaimana cara kerja fitur Unggah Massal 1 File = 1 Surat?',
+    a: 'Saat kamu menyeret beberapa file sekaligus, sistem otomatis memisahkan tiap file menjadi satu entri arsip tersendiri sehingga data nomor surat, pengirim, dan lampiran tidak tercampur.',
+  },
+  {
+    q: 'Apakah bisa dipakai bersamaan di jaringan kantor (LAN)?',
+    a: 'Ya. Administrator dapat membuka menu Akses WiFi (LAN) di dalam aplikasi untuk melihat alamat akses lokal sehingga komputer lain dalam satu jaringan dapat terhubung.',
+  },
+  {
+    q: 'Apa perbedaan utama antara akun Petugas dan Admin?',
+    a: 'Petugas fokus pada pencatatan harian seperti mengelola dokumen, disposisi, atribut, tasks, dan share links. Admin memiliki akses penuh termasuk kelola pengguna, Audit Log, Sampah, Backup Bulanan, Ekspor Excel, Buku Agenda, Label QR, dan Pengaturan.',
+  },
+  {
+    q: 'Apakah data arsip aman jika ada surat yang terhapus tidak sengaja?',
+    a: 'Surat yang dihapus dari daftar utama masuk terlebih dahulu ke menu Sampah sehingga Administrator masih bisa memeriksa riwayatnya melalui Audit Log dan mengelolanya dengan aman.',
   },
 ];
 
@@ -94,21 +212,12 @@ const MOCK_CARDS = [
 
 const NAV_ITEMS = [
   { id: 'top', label: 'Beranda' },
+  { id: 'tentang', label: 'Tentang' },
   { id: 'fitur', label: 'Fitur' },
   { id: 'alur', label: 'Alur Kerja' },
-  { id: 'keunggulan', label: 'Keunggulan' },
+  { id: 'peran', label: 'Peran' },
+  { id: 'faq', label: 'FAQ' },
 ] as const;
-
-const MARQUEE_ITEMS = [
-  'OCR PDF & FOTO OTOMATIS',
-  'UNGGAH MASSAL 1 FILE = 1 SURAT',
-  'DISPOSISI TERPANTAU',
-  'LABEL QR ISO/IEC 18004',
-  'AUDIT LOG & BACKUP',
-  'BAHASA ID / EN',
-  'MODE TERANG & GELAP',
-  'AKSES WIFI (LAN)',
-];
 
 type NavSectionId = (typeof NAV_ITEMS)[number]['id'];
 
@@ -128,21 +237,21 @@ interface FloatSeed {
 }
 
 const FLOAT_SEEDS: FloatSeed[] = [
-  { id: 1, kind: 'mail', xPct: 0.04, yPct: 0.14, size: 46, vx: 0.28, vy: 0.16, rot: -10, vRot: 0.14, opacity: 0.68 },
-  { id: 2, kind: 'bubble', xPct: 0.14, yPct: 0.07, size: 22, vx: -0.22, vy: 0.26, rot: 0, vRot: 0, opacity: 0.5 },
-  { id: 3, kind: 'file', xPct: 0.93, yPct: 0.15, size: 48, vx: -0.25, vy: 0.18, rot: 12, vRot: -0.16, opacity: 0.66 },
-  { id: 4, kind: 'bubble', xPct: 0.84, yPct: 0.08, size: 30, vx: 0.2, vy: 0.24, rot: 0, vRot: 0, opacity: 0.42 },
-  { id: 5, kind: 'qr', xPct: 0.48, yPct: 0.11, size: 42, vx: 0.3, vy: -0.18, rot: 6, vRot: 0.18, opacity: 0.6 },
+  { id: 1, kind: 'mail', xPct: 0.04, yPct: 0.14, size: 46, vx: 0.28, vy: 0.16, rot: -10, vRot: 0.14, opacity: 0.65 },
+  { id: 2, kind: 'bubble', xPct: 0.14, yPct: 0.07, size: 22, vx: -0.22, vy: 0.26, rot: 0, vRot: 0, opacity: 0.48 },
+  { id: 3, kind: 'file', xPct: 0.93, yPct: 0.15, size: 48, vx: -0.25, vy: 0.18, rot: 12, vRot: -0.16, opacity: 0.64 },
+  { id: 4, kind: 'bubble', xPct: 0.84, yPct: 0.08, size: 30, vx: 0.2, vy: 0.24, rot: 0, vRot: 0, opacity: 0.4 },
+  { id: 5, kind: 'qr', xPct: 0.48, yPct: 0.11, size: 42, vx: 0.3, vy: -0.18, rot: 6, vRot: 0.18, opacity: 0.56 },
   { id: 6, kind: 'bubble', xPct: 0.03, yPct: 0.56, size: 36, vx: 0.24, vy: -0.22, rot: 0, vRot: 0, opacity: 0.38 },
-  { id: 7, kind: 'inbox', xPct: 0.07, yPct: 0.84, size: 44, vx: 0.26, vy: -0.2, rot: -8, vRot: 0.12, opacity: 0.64 },
+  { id: 7, kind: 'inbox', xPct: 0.07, yPct: 0.84, size: 44, vx: 0.26, vy: -0.2, rot: -8, vRot: 0.12, opacity: 0.62 },
   { id: 8, kind: 'bubble', xPct: 0.25, yPct: 0.9, size: 18, vx: -0.28, vy: -0.24, rot: 0, vRot: 0, opacity: 0.45 },
-  { id: 9, kind: 'check', xPct: 0.43, yPct: 0.86, size: 38, vx: 0.22, vy: -0.25, rot: -6, vRot: -0.14, opacity: 0.58 },
-  { id: 10, kind: 'mail', xPct: 0.95, yPct: 0.58, size: 44, vx: -0.28, vy: -0.18, rot: 14, vRot: -0.15, opacity: 0.64 },
-  { id: 11, kind: 'bubble', xPct: 0.89, yPct: 0.82, size: 28, vx: -0.2, vy: -0.26, rot: 0, vRot: 0, opacity: 0.44 },
+  { id: 9, kind: 'check', xPct: 0.43, yPct: 0.86, size: 38, vx: 0.22, vy: -0.25, rot: -6, vRot: -0.14, opacity: 0.54 },
+  { id: 10, kind: 'mail', xPct: 0.95, yPct: 0.58, size: 44, vx: -0.28, vy: -0.18, rot: 14, vRot: -0.15, opacity: 0.62 },
+  { id: 11, kind: 'bubble', xPct: 0.89, yPct: 0.82, size: 28, vx: -0.2, vy: -0.26, rot: 0, vRot: 0, opacity: 0.42 },
   { id: 12, kind: 'bubble', xPct: 0.62, yPct: 0.16, size: 16, vx: -0.25, vy: 0.22, rot: 0, vRot: 0, opacity: 0.48 },
-  { id: 13, kind: 'file', xPct: 0.74, yPct: 0.88, size: 40, vx: -0.22, vy: -0.18, rot: -12, vRot: 0.14, opacity: 0.56 },
+  { id: 13, kind: 'file', xPct: 0.74, yPct: 0.88, size: 40, vx: -0.22, vy: -0.18, rot: -12, vRot: 0.14, opacity: 0.54 },
   { id: 14, kind: 'bubble', xPct: 0.34, yPct: 0.2, size: 24, vx: 0.24, vy: 0.2, rot: 0, vRot: 0, opacity: 0.38 },
-  { id: 15, kind: 'bubble', xPct: 0.96, yPct: 0.36, size: 20, vx: -0.24, vy: 0.22, rot: 0, vRot: 0, opacity: 0.46 },
+  { id: 15, kind: 'bubble', xPct: 0.96, yPct: 0.36, size: 20, vx: -0.24, vy: 0.22, rot: 0, vRot: 0, opacity: 0.44 },
   { id: 16, kind: 'bubble', xPct: 0.02, yPct: 0.34, size: 16, vx: 0.22, vy: 0.2, rot: 0, vRot: 0, opacity: 0.48 },
 ];
 
@@ -193,7 +302,7 @@ function parseHexRgb(hex: string): [number, number, number] {
     const b = parseInt(clean.slice(4, 6), 16);
     if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b];
   }
-  return [2, 132, 199]; // default #0284c7
+  return [2, 132, 199];
 }
 
 export const LandingHome: React.FC<LandingHomeProps> = ({
@@ -204,6 +313,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
   const [activeSection, setActiveSection] = useState<NavSectionId>('top');
   const [slideIdx, setSlideIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number>(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -263,7 +373,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         }
       }
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
-        current = 'keunggulan';
+        current = 'faq';
       }
       setActiveSection(current);
     };
@@ -295,7 +405,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
     };
     resize();
 
-    // Read current theme brand color dynamically so color picker also tints the liquid
     const getBrandRgb = (): [number, number, number] => {
       const val = getComputedStyle(document.documentElement).getPropertyValue('--brand');
       return parseHexRgb(val || '#0284c7');
@@ -304,19 +413,18 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
     let brandRgb = getBrandRgb();
     let frameCount = 0;
 
-    // Seed ambient liquid blobs across the whole viewport
+    // Ambient morphing liquid blobs distributed softly across the entire viewport
     const blobs: LiquidBlob[] = [
-      { x: width * 0.14, y: height * 0.22, vx: 0.45, vy: 0.28, baseVx: 0.45, baseVy: 0.28, r: 150, targetR: 150, wobblePhase: 0.2, wobbleSpeed: 0.022, hueShift: 0 },
-      { x: width * 0.84, y: height * 0.24, vx: -0.38, vy: 0.34, baseVx: -0.38, baseVy: 0.34, r: 165, targetR: 165, wobblePhase: 1.5, wobbleSpeed: 0.019, hueShift: 1 },
-      { x: width * 0.48, y: height * 0.72, vx: 0.32, vy: -0.36, baseVx: 0.32, baseVy: -0.36, r: 140, targetR: 140, wobblePhase: 2.8, wobbleSpeed: 0.024, hueShift: 2 },
-      { x: width * 0.18, y: height * 0.78, vx: 0.36, vy: -0.24, baseVx: 0.36, baseVy: -0.24, r: 120, targetR: 120, wobblePhase: 4.1, wobbleSpeed: 0.021, hueShift: 1 },
-      { x: width * 0.88, y: height * 0.76, vx: -0.42, vy: -0.28, baseVx: -0.42, baseVy: -0.28, r: 135, targetR: 135, wobblePhase: 5.0, wobbleSpeed: 0.02, hueShift: 0 },
+      { x: width * 0.14, y: height * 0.22, vx: 0.45, vy: 0.28, baseVx: 0.45, baseVy: 0.28, r: 170, targetR: 170, wobblePhase: 0.2, wobbleSpeed: 0.022, hueShift: 0 },
+      { x: width * 0.84, y: height * 0.24, vx: -0.38, vy: 0.34, baseVx: -0.38, baseVy: 0.34, r: 185, targetR: 185, wobblePhase: 1.5, wobbleSpeed: 0.019, hueShift: 1 },
+      { x: width * 0.48, y: height * 0.68, vx: 0.32, vy: -0.36, baseVx: 0.32, baseVy: -0.36, r: 160, targetR: 160, wobblePhase: 2.8, wobbleSpeed: 0.024, hueShift: 2 },
+      { x: width * 0.18, y: height * 0.78, vx: 0.36, vy: -0.24, baseVx: 0.36, baseVy: -0.24, r: 135, targetR: 135, wobblePhase: 4.1, wobbleSpeed: 0.021, hueShift: 1 },
+      { x: width * 0.88, y: height * 0.76, vx: -0.42, vy: -0.28, baseVx: -0.42, baseVy: -0.28, r: 150, targetR: 150, wobblePhase: 5.0, wobbleSpeed: 0.02, hueShift: 0 },
     ];
 
     let drops: LiquidDrop[] = [];
     let ripples: LiquidRipple[] = [];
 
-    // Seed floating mail/document/QR/bubble icons across the full viewport
     physicsRef.current = FLOAT_SEEDS.map((s) => ({
       x: s.xPct * width,
       y: s.yPct * height,
@@ -350,7 +458,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         x: cx,
         y: cy,
         r: 12,
-        maxR: 110 + Math.random() * 60,
+        maxR: 115 + Math.random() * 60,
         alpha: 0.55,
       });
     };
@@ -382,10 +490,8 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
       ptr.active = true;
 
       if (ptr.down) {
-        // Holding pointer down creates a smooth blue liquid trail that follows the cursor
         spawnFollowDrop(e.clientX, e.clientY, dx, dy);
       } else if (Math.hypot(dx, dy) > 10 && Math.random() < 0.45) {
-        // Light hover splashes tiny droplets softly where the cursor slices through liquid
         drops.push({
           x: e.clientX + (Math.random() - 0.5) * 12,
           y: e.clientY + (Math.random() - 0.5) * 12,
@@ -413,10 +519,8 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
       pointerRef.current.active = true;
       pointerRef.current.down = true;
 
-      // Liquid burst ("pecah") on touch/press
       spawnBurstDrops(e.clientX, e.clientY, 14, 1.0);
 
-      // Push floating icons outward on click
       for (const p of physicsRef.current) {
         const dx = p.x - e.clientX;
         const dy = p.y - e.clientY;
@@ -430,7 +534,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         }
       }
 
-      // Push ambient liquid blobs so they split apart when touched
       for (const b of blobs) {
         const dx = b.x - e.clientX;
         const dy = b.y - e.clientY;
@@ -447,7 +550,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
 
     const onPointerUp = () => {
       if (pointerRef.current.down) {
-        // Gentle splash when releasing the liquid orb
         spawnBurstDrops(pointerRef.current.x, pointerRef.current.y, 8, 0.78);
       }
       pointerRef.current.down = false;
@@ -512,13 +614,11 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
 
       const ptr = pointerRef.current;
 
-      // 1. Ambient morphing liquid blue blobs
       for (const b of blobs) {
         b.wobblePhase += b.wobbleSpeed;
 
         if (!prefersReduced) {
           if (ptr.active && !ptr.down) {
-            // Hover makes liquid gently split/move away when touched
             const dx = b.x - ptr.x;
             const dy = b.y - ptr.y;
             const dist = Math.hypot(dx, dy);
@@ -529,7 +629,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               b.vy += (dy / dist) * push;
             }
           } else if (ptr.down) {
-            // While pressed, nearby ambient liquid gently curves toward the cursor orb
             const dx = ptr.x - b.x;
             const dy = ptr.y - b.y;
             const dist = Math.hypot(dx, dy);
@@ -575,23 +674,21 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
             ? [Math.min(255, cr + 54), Math.min(255, cg + 57), Math.min(255, cb + 49)]
             : [Math.max(0, cr - 10), Math.min(255, cg + 35), Math.min(255, cb + 45)];
 
-        drawLiquidBlob(b.x, b.y, b.r, b.wobblePhase, isDark ? 0.2 : 0.16, tint);
+        drawLiquidBlob(b.x, b.y, b.r, b.wobblePhase, isDark ? 0.26 : 0.22, tint);
       }
 
-      // 2. Cohesive liquid orb that follows cursor when pressed & held
       followOrb.phase += 0.09;
       if (ptr.down) {
         followOrb.x += (ptr.x - followOrb.x) * 0.22;
         followOrb.y += (ptr.y - followOrb.y) * 0.22;
-        followOrb.r += (54 - followOrb.r) * 0.18;
+        followOrb.r += (58 - followOrb.r) * 0.18;
       } else {
         followOrb.r += (0 - followOrb.r) * 0.12;
       }
       if (followOrb.r > 2) {
-        drawLiquidBlob(followOrb.x, followOrb.y, followOrb.r, followOrb.phase, isDark ? 0.42 : 0.34, [cr, cg, cb]);
+        drawLiquidBlob(followOrb.x, followOrb.y, followOrb.r, followOrb.phase, isDark ? 0.45 : 0.36, [cr, cg, cb]);
       }
 
-      // 3. Bursting / trailing liquid droplets
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i];
         d.life++;
@@ -609,7 +706,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         d.y += d.vy;
 
         const t = d.life / d.maxLife;
-        const alpha = (1 - t) * (isDark ? 0.48 : 0.38);
+        const alpha = (1 - t) * (isDark ? 0.5 : 0.4);
         const radius = d.r * (1 - t * 0.45);
 
         const grad = ctx.createRadialGradient(d.x - radius * 0.25, d.y - radius * 0.25, 1, d.x, d.y, radius);
@@ -622,7 +719,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         ctx.fill();
       }
 
-      // 4. Click splash ripples
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
         rp.r += (rp.maxR - rp.r) * 0.12;
@@ -638,7 +734,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         ctx.stroke();
       }
 
-      // 5. Floating mail/document/bubble icons across the full viewport
       if (!prefersReduced) {
         for (let i = 0; i < physicsRef.current.length; i++) {
           const p = physicsRef.current[i];
@@ -737,6 +832,14 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
     }
   };
 
+  // Shared seamless glass panel style so content blends naturally into the blue liquid canvas
+  const glassSurface: React.CSSProperties = {
+    backgroundColor: darkMode
+      ? 'color-mix(in srgb, var(--surface) 44%, transparent)'
+      : 'color-mix(in srgb, var(--surface) 48%, transparent)',
+    borderColor: 'color-mix(in srgb, var(--brand) 16%, var(--border))',
+  };
+
   return (
     <div
       className="relative min-h-screen flex flex-col overflow-x-clip"
@@ -744,17 +847,14 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
     >
       {/* GLOBAL FULL-PAGE INTERACTIVE LIQUID BLUE & FLOATING MAIL LAYER */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        {/* Subtle dot grid across the whole page */}
         <div
-          className="absolute inset-0 opacity-25"
+          className="absolute inset-0 opacity-20"
           style={{
             backgroundImage: 'radial-gradient(var(--border-strong) 1px, transparent 1px)',
             backgroundSize: '28px 28px',
           }}
         />
-        {/* Live 60fps Blue Liquid Canvas */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" />
-        {/* Floating Mail/Document/QR/Bubble Icons */}
         {FLOAT_SEEDS.map((s, idx) => {
           const isBubble = s.kind === 'bubble';
           return (
@@ -771,10 +871,10 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                 height: s.size,
                 opacity: s.opacity,
                 backgroundColor: isBubble
-                  ? 'color-mix(in srgb, var(--brand) 12%, transparent)'
-                  : 'color-mix(in srgb, var(--surface) 72%, transparent)',
+                  ? 'color-mix(in srgb, var(--brand) 14%, transparent)'
+                  : 'color-mix(in srgb, var(--surface) 60%, transparent)',
                 borderColor: isBubble
-                  ? 'color-mix(in srgb, var(--brand) 30%, transparent)'
+                  ? 'color-mix(in srgb, var(--brand) 32%, transparent)'
                   : 'color-mix(in srgb, var(--brand) 28%, var(--border))',
                 color: 'var(--brand)',
               }}
@@ -789,8 +889,8 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
       <header
         className="sticky top-0 z-40 h-[62px] border-b backdrop-blur-md"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--surface) 84%, transparent)',
-          borderColor: 'var(--border)',
+          backgroundColor: 'color-mix(in srgb, var(--surface) 76%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--border) 70%, transparent)',
         }}
       >
         <div className="max-w-[1440px] mx-auto h-full px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-4">
@@ -805,8 +905,8 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
           <nav
             className="hidden md:flex items-center gap-1 p-1 rounded-xl border"
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--surface-2) 86%, transparent)',
-              borderColor: 'var(--border)',
+              backgroundColor: 'color-mix(in srgb, var(--surface-2) 65%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--border) 75%, transparent)',
             }}
           >
             {NAV_ITEMS.map((item) => {
@@ -816,7 +916,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                   key={item.id}
                   href={`#${item.id}`}
                   onClick={(e) => handleNavClick(e, item.id)}
-                  className={`relative px-4 py-1.5 rounded-lg text-[13.5px] transition-all ${
+                  className={`relative px-3.5 py-1.5 rounded-lg text-[13px] transition-all ${
                     isActive ? 'font-semibold shadow-2xs' : 'font-medium hover:opacity-100 opacity-75'
                   }`}
                   style={
@@ -863,20 +963,19 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
         </div>
       </header>
 
-      {/* Full-Viewport Hero Section */}
+      {/* Full-Viewport Hero Section (No Marquee Ticker) */}
       <section
         id="top"
-        className="relative z-10 min-h-[calc(100vh-62px)] flex flex-col justify-between border-b"
-        style={{ borderColor: 'color-mix(in srgb, var(--border) 75%, transparent)' }}
+        className="relative z-10 min-h-[calc(100vh-62px)] flex flex-col justify-center"
       >
-        <div className="flex-1 flex items-center w-full">
-          <div className="max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+        <div className="max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-10 lg:py-14 space-y-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             {/* Left Hero Copy */}
             <div className="lg:col-span-5 space-y-6 lg:space-y-7">
               <div
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[13px] font-semibold backdrop-blur-xs"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[13px] font-semibold backdrop-blur-sm"
                 style={{
-                  backgroundColor: 'color-mix(in srgb, var(--brand-soft) 88%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--brand-soft) 80%, transparent)',
                   borderColor: 'color-mix(in srgb, var(--brand) 32%, transparent)',
                   color: 'var(--brand-text)',
                 }}
@@ -895,7 +994,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               >
                 Ubah tumpukan surat masuk, surat keluar, dan lampiran fisik menjadi arsip digital
                 yang mudah dicari—lengkap dengan OCR otomatis, unggah massal, disposisi, dan label
-                QR ISO dalam satu ruang kerja.
+                QR ISO dalam satu ruang kerja terpusat.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
@@ -909,22 +1008,21 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <a
-                  href="#alur"
-                  onClick={(e) => handleNavClick(e, 'alur')}
-                  className="h-12 px-6 rounded-xl border text-[15px] font-semibold inline-flex items-center gap-2 hover:bg-black/5 transition-colors backdrop-blur-xs"
+                  href="#tentang"
+                  onClick={(e) => handleNavClick(e, 'tentang')}
+                  className="h-12 px-6 rounded-xl border text-[15px] font-semibold inline-flex items-center gap-2 hover:bg-black/5 transition-colors backdrop-blur-sm"
                   style={{
-                    backgroundColor: 'color-mix(in srgb, var(--surface) 84%, transparent)',
-                    borderColor: 'var(--border-strong)',
+                    ...glassSurface,
                     color: 'var(--text)',
                   }}
                 >
-                  Lihat Alur Kerja
+                  Pelajari Lebih Lanjut
                 </a>
               </div>
 
               <div
                 className="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-4 text-[13.5px] font-medium border-t"
-                style={{ borderColor: 'color-mix(in srgb, var(--border) 80%, transparent)', color: 'var(--text-muted)' }}
+                style={{ borderColor: 'color-mix(in srgb, var(--brand) 18%, var(--border))', color: 'var(--text-muted)' }}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" style={{ color: 'var(--brand)' }} />
@@ -949,16 +1047,16 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               onMouseLeave={() => setIsPaused(false)}
             >
               <div
-                className="rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-xs"
+                className="rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-sm"
                 style={{
-                  backgroundColor: 'color-mix(in srgb, var(--surface) 95%, transparent)',
-                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
+                  borderColor: 'color-mix(in srgb, var(--brand) 22%, var(--border-strong))',
                 }}
               >
                 {/* Browser chrome */}
                 <div
                   className="h-10 px-4 border-b flex items-center justify-between gap-3"
-                  style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                  style={{ backgroundColor: 'color-mix(in srgb, var(--surface-2) 90%, transparent)', borderColor: 'var(--border)' }}
                 >
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-rose-400" />
@@ -1013,7 +1111,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
 
                 {/* Mini App Body */}
                 <div className="grid grid-cols-12 min-h-[340px] lg:min-h-[395px]">
-                  {/* Interactive Mini Sidebar */}
                   <div
                     className="hidden sm:flex sm:col-span-3 flex-col gap-1.5 p-3 text-xs"
                     style={{ backgroundColor: 'var(--sidebar-bg)', color: 'var(--sidebar-text)' }}
@@ -1047,7 +1144,6 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                     <div className="px-2.5 py-1.5 opacity-55">Tasks</div>
                   </div>
 
-                  {/* Sliding Carousel Track */}
                   <div className="col-span-12 sm:col-span-9 overflow-hidden relative">
                     <div
                       className="flex h-full transition-transform duration-500 ease-out"
@@ -1057,10 +1153,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                       }}
                     >
                       {/* Slide 1: Dasbor */}
-                      <div
-                        className="p-4 space-y-3 shrink-0"
-                        style={{ width: `${100 / MOCK_SLIDES.length}%` }}
-                      >
+                      <div className="p-4 space-y-3 shrink-0" style={{ width: `${100 / MOCK_SLIDES.length}%` }}>
                         <div className="flex items-center justify-between">
                           <span className="text-[13px] font-semibold">Baru Ditambahkan</span>
                           <span
@@ -1106,10 +1199,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                       </div>
 
                       {/* Slide 2: Dokumen */}
-                      <div
-                        className="p-4 space-y-3 shrink-0"
-                        style={{ width: `${100 / MOCK_SLIDES.length}%` }}
-                      >
+                      <div className="p-4 space-y-3 shrink-0" style={{ width: `${100 / MOCK_SLIDES.length}%` }}>
                         <div className="flex items-center justify-between">
                           <span className="text-[13px] font-semibold">Arsip Dokumen</span>
                           <span
@@ -1155,10 +1245,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                       </div>
 
                       {/* Slide 3: Disposisi */}
-                      <div
-                        className="p-4 space-y-3 shrink-0"
-                        style={{ width: `${100 / MOCK_SLIDES.length}%` }}
-                      >
+                      <div className="p-4 space-y-3 shrink-0" style={{ width: `${100 / MOCK_SLIDES.length}%` }}>
                         <div className="flex items-center justify-between">
                           <span className="text-[13px] font-semibold">Kotak Masuk Disposisi</span>
                           <span className="text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600">
@@ -1193,10 +1280,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                       </div>
 
                       {/* Slide 4: Analitik */}
-                      <div
-                        className="p-4 space-y-3 shrink-0"
-                        style={{ width: `${100 / MOCK_SLIDES.length}%` }}
-                      >
+                      <div className="p-4 space-y-3 shrink-0" style={{ width: `${100 / MOCK_SLIDES.length}%` }}>
                         <div className="flex items-center justify-between">
                           <span className="text-[13px] font-semibold">Analitik &amp; Ringkasan</span>
                           <span
@@ -1252,7 +1336,7 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
                 {/* Carousel indicator dots */}
                 <div
                   className="h-9 px-3 border-t flex items-center justify-center gap-2"
-                  style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                  style={{ backgroundColor: 'color-mix(in srgb, var(--surface-2) 90%, transparent)', borderColor: 'var(--border)' }}
                 >
                   {MOCK_SLIDES.map((sl, idx) => (
                     <button
@@ -1271,54 +1355,144 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Bottom Running Marquee Ticker Strip */}
-        <div
-          data-no-burst="true"
-          className="siarsip-marquee-wrap relative z-10 w-full overflow-hidden py-2.5 text-white select-none"
-          style={{ backgroundColor: 'var(--brand)' }}
-        >
-          <div className="siarsip-marquee-track text-[12px] sm:text-[12.5px] font-bold tracking-[0.08em] uppercase">
-            {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
-              <span key={`${item}-${idx}`} className="inline-flex items-center shrink-0 px-5 gap-5">
-                <span>{item}</span>
-                <span className="opacity-70 text-[10px]">✦</span>
-              </span>
+          {/* Seamless Hero Highlight Strip (open hairline layout, blended with liquid background) */}
+          <div
+            className="grid grid-cols-2 lg:grid-cols-4 gap-6 pt-8 border-t"
+            style={{ borderColor: 'color-mix(in srgb, var(--brand) 18%, var(--border))' }}
+          >
+            {HERO_HIGHLIGHTS.map((h) => (
+              <div key={h.label} className="space-y-0.5">
+                <div
+                  className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+                  style={{ color: 'var(--brand-text)' }}
+                >
+                  {h.value}
+                </div>
+                <div className="text-sm font-semibold">{h.label}</div>
+                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {h.sub}
+                </div>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Fitur Utama */}
-      <section id="fitur" className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-9">
-        <div className="max-w-2xl space-y-2.5">
-          <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-tight">Fitur Utama</h2>
-          <p className="text-sm sm:text-base" style={{ color: 'var(--text-muted)' }}>
-            Dirancang khusus untuk kebutuhan administrasi persuratan operasional dari pencatatan hingga pelaporan.
+      {/* Tentang & Perbandingan Sebelum / Sesudah (Seamless Blended Layout) */}
+      <section
+        id="tentang"
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-24 space-y-10 border-t"
+        style={{ borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))' }}
+      >
+        <div className="max-w-3xl space-y-3">
+          <div
+            className="text-xs font-bold uppercase tracking-[0.12em]"
+            style={{ color: 'var(--brand-text)' }}
+          >
+            Pengenalan SI-ARSIP
+          </div>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-tight leading-tight">
+            Dirancang agar pencatatan surat harian terasa ringan, rapi, dan mudah diaudit.
+          </h2>
+          <p className="text-sm sm:text-base leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            <strong>SI-ARSIP (Sistem Informasi Pengarsipan Surat Operasional)</strong> menyatukan
+            seluruh proses administrasi persuratan—mulai dari unggah berkas, pembacaan otomatis
+            dengan OCR, pengelompokan label &amp; ordner, disposisi pimpinan, hingga pelaporan dan
+            pencadangan rutin dalam satu antarmuka web modern.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+          {/* Sebelum */}
+          <div
+            data-no-burst="true"
+            className="rounded-2xl border p-6 sm:p-8 space-y-4 backdrop-blur-md"
+            style={glassSurface}
+          >
+            <div className="flex items-center gap-2.5">
+              <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
+              <h3 className="text-lg font-bold">Sebelum Menggunakan SI-ARSIP</h3>
+            </div>
+            <ul className="space-y-3 text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              {BEFORE_ITEMS.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Sesudah */}
+          <div
+            data-no-burst="true"
+            className="rounded-2xl border p-6 sm:p-8 space-y-4 backdrop-blur-md"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--brand) 7%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--brand) 30%, var(--border))',
+            }}
+          >
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: 'var(--brand)' }} />
+              <h3 className="text-lg font-bold">Dengan SI-ARSIP</h3>
+            </div>
+            <ul className="space-y-3 text-sm leading-relaxed">
+              {AFTER_ITEMS.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <span
+                    className="mt-2 w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--brand)' }}
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Fitur Utama (Open Seamless Grid — no heavy white boxes) */}
+      <section
+        id="fitur"
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-24 space-y-10 border-t"
+        style={{ borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))' }}
+      >
+        <div className="max-w-2xl space-y-2.5">
+          <div
+            className="text-xs font-bold uppercase tracking-[0.12em]"
+            style={{ color: 'var(--brand-text)' }}
+          >
+            Fitur Utama
+          </div>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-tight">
+            Semua kebutuhan arsip surat dalam satu aplikasi.
+          </h2>
+          <p className="text-sm sm:text-base" style={{ color: 'var(--text-muted)' }}>
+            Dibangun untuk mendukung alur kerja operasional dari pencatatan surat masuk hingga
+            pelaporan dan pengarsipan fisik.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-9">
           {FEATURES.map((f) => {
             const Icon = f.icon;
             return (
               <div
                 key={f.title}
-                data-no-burst="true"
-                className="rounded-xl border p-6 space-y-3 transition-colors hover:border-brand backdrop-blur-sm"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--surface) 84%, transparent)',
-                  borderColor: 'var(--border)',
-                }}
+                className="pt-5 border-t space-y-2.5 transition-colors"
+                style={{ borderColor: 'color-mix(in srgb, var(--brand) 18%, var(--border))' }}
               >
                 <div
-                  className="w-11 h-11 rounded-lg flex items-center justify-center"
-                  style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand)' }}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center backdrop-blur-xs"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--brand) 12%, transparent)',
+                    color: 'var(--brand)',
+                  }}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-semibold">{f.title}</h3>
+                <h3 className="text-base font-bold pt-1">{f.title}</h3>
                 <p className="text-[13.5px] sm:text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   {f.desc}
                 </p>
@@ -1331,141 +1505,283 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
       {/* Alur Kerja */}
       <section
         id="alur"
-        className="relative z-10 border-y"
-        style={{
-          backgroundColor: 'color-mix(in srgb, var(--surface) 58%, transparent)',
-          borderColor: 'color-mix(in srgb, var(--border) 75%, transparent)',
-        }}
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-24 space-y-10 border-t"
+        style={{ borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))' }}
       >
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-20 space-y-9">
-          <div className="max-w-2xl space-y-2.5">
-            <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-tight">Alur Kerja Arsip</h2>
-            <p className="text-sm sm:text-base" style={{ color: 'var(--text-muted)' }}>
-              Empat langkah sederhana dari dokumen fisik menjadi arsip digital terindeks.
-            </p>
+        <div className="max-w-2xl space-y-2.5">
+          <div
+            className="text-xs font-bold uppercase tracking-[0.12em]"
+            style={{ color: 'var(--brand-text)' }}
+          >
+            Alur Kerja
           </div>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-tight">
+            Empat langkah sederhana dari berkas fisik ke arsip digital.
+          </h2>
+          <p className="text-sm sm:text-base" style={{ color: 'var(--text-muted)' }}>
+            Setiap tahap dirancang ringkas agar tidak membebani rutinitas pencatatan harian.
+          </p>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {WORKFLOW_STEPS.map((s) => (
-              <div
-                key={s.step}
-                data-no-burst="true"
-                className="rounded-xl border p-6 space-y-2.5 backdrop-blur-sm"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--surface) 84%, transparent)',
-                  borderColor: 'var(--border)',
-                }}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+          {WORKFLOW_STEPS.map((s) => (
+            <div
+              key={s.step}
+              data-no-burst="true"
+              className="rounded-2xl border p-6 space-y-3 backdrop-blur-md"
+              style={glassSurface}
+            >
+              <span
+                className="inline-block font-mono text-xs font-bold px-2.5 py-1 rounded-md"
+                style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-text)' }}
               >
-                <span
-                  className="inline-block font-mono text-xs font-bold px-2.5 py-0.5 rounded"
-                  style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-text)' }}
-                >
-                  {s.step}
-                </span>
-                <h3 className="text-base font-semibold pt-1">{s.title}</h3>
-                <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  {s.desc}
+                LANGKAH {s.step}
+              </span>
+              <h3 className="text-base font-bold pt-1">{s.title}</h3>
+              <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                {s.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pembagian Peran: Petugas & Admin */}
+      <section
+        id="peran"
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-24 space-y-10 border-t"
+        style={{ borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))' }}
+      >
+        <div className="max-w-2xl space-y-2.5">
+          <div
+            className="text-xs font-bold uppercase tracking-[0.12em]"
+            style={{ color: 'var(--brand-text)' }}
+          >
+            Hak Akses Pengguna
+          </div>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-tight">
+            Pemisahan peran yang jelas antara Petugas &amp; Administrator.
+          </h2>
+          <p className="text-sm sm:text-base" style={{ color: 'var(--text-muted)' }}>
+            Menjaga kerapian kerja sekaligus melindungi pengaturan sensitif, riwayat audit, dan
+            cadangan data.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+          {/* Petugas */}
+          <div
+            data-no-burst="true"
+            className="rounded-2xl border p-6 sm:p-8 space-y-5 backdrop-blur-md"
+            style={glassSurface}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--brand) 14%, transparent)', color: 'var(--brand)' }}
+              >
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">Petugas Arsip</h3>
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Operasional pencatatan &amp; tindak lanjut harian
                 </p>
               </div>
-            ))}
+            </div>
+            <ul className="space-y-2.5 text-sm">
+              {ROLE_PETUGAS.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--brand)' }} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Administrator */}
+          <div
+            data-no-burst="true"
+            className="rounded-2xl border p-6 sm:p-8 space-y-5 backdrop-blur-md"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--brand) 7%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--brand) 32%, var(--border))',
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center text-white"
+                style={{ backgroundColor: 'var(--brand)' }}
+              >
+                <Users className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">Administrator</h3>
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Pengelolaan penuh, audit, backup &amp; jaringan kantor
+                </p>
+              </div>
+            </div>
+            <ul className="space-y-2.5 text-sm">
+              {ROLE_ADMIN.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--brand)' }} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
 
-      {/* Keunggulan Ringkas */}
-      <section id="keunggulan" className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-20">
-        <div
-          data-no-burst="true"
-          className="rounded-2xl border p-7 sm:p-9 lg:p-12 grid grid-cols-1 lg:grid-cols-12 gap-9 items-center backdrop-blur-sm"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--surface) 84%, transparent)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <div className="lg:col-span-6 space-y-3.5">
+      {/* Keunggulan Tambahan (Open blended items) */}
+      <section
+        id="keunggulan"
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-24 space-y-10 border-t"
+        style={{ borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))' }}
+      >
+        <div className="max-w-2xl space-y-2.5">
+          <div
+            className="text-xs font-bold uppercase tracking-[0.12em]"
+            style={{ color: 'var(--brand-text)' }}
+          >
+            Keunggulan Tambahan
+          </div>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-tight">
+            Siap dipakai di jaringan kantor &amp; nyaman setiap hari.
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-8">
+          {EXTRAS.map((e) => {
+            const Icon = e.icon;
+            return (
+              <div key={e.title} className="flex items-start gap-3.5">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--brand) 12%, transparent)',
+                    color: 'var(--brand)',
+                  }}
+                >
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-[15px] font-bold">{e.title}</h3>
+                  <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    {e.desc}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* FAQ Accordion */}
+      <section
+        id="faq"
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 py-16 lg:py-24 border-t"
+        style={{ borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))' }}
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+          <div className="lg:col-span-4 space-y-3">
+            <div
+              className="text-xs font-bold uppercase tracking-[0.12em]"
+              style={{ color: 'var(--brand-text)' }}
+            >
+              Pertanyaan Umum
+            </div>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Siap dipakai di jaringan kantor &amp; mudah diaudit.
+              Yang sering ditanyakan tentang SI-ARSIP.
             </h2>
-            <p className="text-sm sm:text-[15.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              Selain tampilan web yang nyaman di mode terang maupun gelap, SI-ARSIP menyediakan
-              analitik bulanan, ekspor buku agenda, pencatatan riwayat aktivitas, serta dukungan
-              akses jaringan lokal (LAN).
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              Ringkasan cepat mengenai format berkas, unggah massal, hak akses, dan penggunaan di
+              jaringan lokal kantor.
             </p>
           </div>
-          <div className="lg:col-span-6 grid grid-cols-2 gap-3.5 text-xs">
-            <div
-              className="rounded-xl border p-4 sm:p-5 flex items-start gap-3"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--surface-2) 86%, transparent)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <BarChart3 className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'var(--brand)' }} />
-              <div>
-                <div className="font-semibold text-[13.5px]">Analitik Arsip</div>
-                <div className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Tren bulanan &amp; rasio TTE
+
+          <div className="lg:col-span-8 divide-y" style={{ borderColor: 'color-mix(in srgb, var(--brand) 18%, var(--border))' }}>
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  className="py-4 first:pt-0"
+                  style={{ borderColor: 'color-mix(in srgb, var(--brand) 18%, var(--border))' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="w-full flex items-center justify-between gap-4 text-left py-1.5 group"
+                  >
+                    <span className="text-[15px] sm:text-base font-semibold group-hover:opacity-85 transition-opacity">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={`w-5 h-5 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                      style={{ color: 'var(--brand)' }}
+                    />
+                  </button>
+                  {isOpen && (
+                    <p
+                      className="text-sm leading-relaxed pt-2 pb-1 pr-6"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {item.a}
+                    </p>
+                  )}
                 </div>
-              </div>
-            </div>
-            <div
-              className="rounded-xl border p-4 sm:p-5 flex items-start gap-3"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--surface-2) 86%, transparent)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <Printer className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'var(--brand)' }} />
-              <div>
-                <div className="font-semibold text-[13.5px]">Cetak Siap Pakai</div>
-                <div className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Lembar disposisi &amp; agenda
-                </div>
-              </div>
-            </div>
-            <div
-              className="rounded-xl border p-4 sm:p-5 flex items-start gap-3"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--surface-2) 86%, transparent)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <Layers className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'var(--brand)' }} />
-              <div>
-                <div className="font-semibold text-[13.5px]">Label &amp; Filter</div>
-                <div className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Tampilan tersimpan cepat
-                </div>
-              </div>
-            </div>
-            <div
-              className="rounded-xl border p-4 sm:p-5 flex items-start gap-3"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--surface-2) 86%, transparent)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <Wifi className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'var(--brand)' }} />
-              <div>
-                <div className="font-semibold text-[13.5px]">Akses WiFi (LAN)</div>
-                <div className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Terhubung di kantor
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Bottom CTA Footer */}
+      {/* Bottom CTA Banner (Blended into canvas) */}
+      <section
+        className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-10 pb-16 lg:pb-20"
+      >
+        <div
+          data-no-burst="true"
+          className="rounded-2xl border p-8 sm:p-10 lg:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 backdrop-blur-md"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--brand) 9%, transparent)',
+            borderColor: 'color-mix(in srgb, var(--brand) 28%, var(--border))',
+          }}
+        >
+          <div className="space-y-2 max-w-2xl">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              Siap merapikan arsip surat operasional hari ini?
+            </h2>
+            <p className="text-sm sm:text-base" style={{ color: 'var(--text-muted)' }}>
+              Masuk ke SI-ARSIP untuk mulai mengunggah dokumen, memantau disposisi, dan mencetak
+              label QR ordner fisik.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onGoLogin}
+            className="h-12 px-7 rounded-xl text-white text-[15px] font-semibold inline-flex items-center gap-2 shadow-md transition-opacity hover:opacity-90 shrink-0"
+            style={{ backgroundColor: 'var(--brand)' }}
+          >
+            <span>Masuk Sekarang</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </section>
+
+      {/* Seamless Footer */}
       <footer
         className="relative z-10 mt-auto border-t backdrop-blur-sm"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--surface) 82%, transparent)',
-          borderColor: 'var(--border)',
+          backgroundColor: 'color-mix(in srgb, var(--surface) 60%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--brand) 14%, var(--border))',
         }}
       >
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 py-9 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
             <div className="font-semibold text-sm sm:text-[15px]">
               SI-ARSIP — Sistem Informasi Pengarsipan Surat Operasional
@@ -1474,15 +1790,18 @@ export const LandingHome: React.FC<LandingHomeProps> = ({
               © {new Date().getFullYear()} SI-ARSIP. Seluruh data arsip dikelola secara internal.
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onGoLogin}
-            className="h-11 px-6 rounded-xl text-white text-sm font-semibold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-            style={{ backgroundColor: 'var(--brand)' }}
-          >
-            <span>Masuk Sekarang</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => handleNavClick(e, item.id)}
+                className="hover:opacity-100 opacity-80 transition-opacity"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
         </div>
       </footer>
     </div>

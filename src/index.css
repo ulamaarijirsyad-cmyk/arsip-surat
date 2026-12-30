@@ -103,42 +103,6 @@ html[data-theme="dark"] .border-slate-300 {
   border-color: var(--brand);
 }
 
-/* Landing Hero Running Marquee */
-@keyframes siarsip-marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.siarsip-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: siarsip-marquee 28s linear infinite;
-}
-
-.siarsip-marquee-wrap:hover .siarsip-marquee-track {
-  animation-play-state: paused;
-}
-
-/* Interactive floating ripple on Hero canvas click */
-@keyframes siarsip-ripple {
-  0% {
-    transform: translate(-50%, -50%) scale(0.2);
-    opacity: 0.7;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(2.8);
-    opacity: 0;
-  }
-}
-
-.siarsip-ripple {
-  animation: siarsip-ripple 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-}
-
 /* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
